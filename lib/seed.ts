@@ -1,8 +1,15 @@
-import type { Item, Member, Stage, State } from "./types";
+import type { Brand, Item, Member, Stage, State } from "./types";
 
 const day = 86_400_000;
 const iso = (offset: number) => new Date(Date.now() + offset * day).toISOString();
 const ymd = (offset: number) => iso(offset).slice(0, 10);
+
+export const defaultBrand = (): Brand => ({
+  name: "المدونة", field: "الإعلام وصناعة المحتوى", handle: "@almodawana", website: "", tagline: "من الفكرة إلى النشر",
+  about: "", audience: "", tone: [], avoid: "", logo: "", palette: ["#0f4c6e", "#0f8b8d", "#7fd1cf", "#0b2a3c"],
+  roles: { primary: "#0f4c6e", secondary: "#0f8b8d", accent: "#7fd1cf", ink: "#0b2a3c", bg: "#f7fbfb", soft: "#dcefee" },
+  headFont: "Alexandria", bodyFont: "IBM Plex Sans Arabic", samples: [], configured: false,
+});
 
 export function seed(): State {
   const agents: Member[] = [
@@ -22,6 +29,7 @@ export function seed(): State {
     id: `s${n}`, title, stage, assignee,
     notes: "", body: "", channel: "النشرة البريدية",
     due: due === null ? "" : ymd(due),
+    startedAt: stage === "idea" ? "" : ymd(-12 + n),
     createdAt: iso(-30 + n), publishedAt: "", ...extra,
   });
 
@@ -39,7 +47,7 @@ export function seed(): State {
 
   return {
     plan: "team",
-    brand: { name: "المدونة", field: "الإعلام وصناعة المحتوى", handle: "@almodawana", primary: "#6c4dff", secondary: "#00c2d1", accent: "#ff5c8a", logo: "" },
+    brand: defaultBrand(),
     members: [...humans, ...agents],
     items: [
       item(1, "كيف تبني تقويم محتوى يصمد", "idea", "h-sara", null, { notes: "أمثلة من ثلاث جهات" }),

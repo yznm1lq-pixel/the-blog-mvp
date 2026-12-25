@@ -5,8 +5,8 @@ import { Box, Chair, Desk, Glass, PAL, Plant, poly, proj, sceneBounds } from "./
 import { DEPTS, type Member } from "@/lib/types";
 
 const CW = 7, RD = 6.6, GAP = 1, WALL = 2.6;
-export const AGENT_COLORS: Record<string, string> = { writer: "#8b6cff", editor: "#3f7bff", proofreader: "#00b8cc", designer: "#ff5c8a", publisher: "#14b86a" };
-const HUMAN_COLORS = ["#ff7a3d", "#6c4dff", "#00a3b5", "#e0447a", "#2e9e5b"];
+export const AGENT_COLORS: Record<string, string> = { writer: "#3d6fa5", editor: "#0f4c6e", proofreader: "#0f7f99", designer: "#2a9d8f", publisher: "#2e7d5b" };
+const HUMAN_COLORS = ["#1f6f8b", "#34536b", "#3f8f86", "#5b7db1", "#2f6f57"];
 
 function Figure({ m, ax, ay, color }: { m: Member; ax: number; ay: number; color: string }) {
   return m.kind === "agent" ? (
@@ -71,7 +71,7 @@ export function OfficeScene({ members, selected, onSelect }: { members: Member[]
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(m.id); } }}>
                     {m.present && <Figure m={m} ax={ax} ay={ay} color={color} />}
                     <rect className="tag" x={tx - 36} y={ty - 13} width={72} height={23} rx={11.5} fill="#fff" opacity={m.present ? 1 : 0.72} />
-                    <circle cx={tx + 25} cy={ty - 1.5} r={4} fill={m.present ? "#14b86a" : "#b9bacb"} />
+                    <circle cx={tx + 25} cy={ty - 1.5} r={4} fill={m.present ? "#2e7d5b" : "#b9bacb"} />
                     <text x={tx - 5} y={ty + 2.5} textAnchor="middle" direction="rtl" fontSize={11.5} fontWeight={700} fill={m.present ? "#14123a" : "#77769a"}>{m.name.slice(0, 9)}</text>
                   </g>,
                 );

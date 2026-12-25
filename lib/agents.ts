@@ -23,7 +23,7 @@ ${list}
 export function editReview(body: string): Review {
   const notes: string[] = [];
   const paragraphs = body.split(/\n{2,}/);
-  const words = body.split(/\s+/).filter(Boolean).length;
+  const words = body.replace(/!\[[^\]]*\]\([^)]*\)/g, "").split(/\s+/).filter(Boolean).length;
   if (words < 80) notes.push(`النص ${words} كلمة، وهذا قصير لنشرة. أضف مثالاً أو قصة.`);
   if (words > 150 && !/^##\s/m.test(body)) notes.push("لا توجد عناوين فرعية. أضف «## عنوان» قبل كل فكرة.");
 
@@ -82,7 +82,7 @@ export function proofread(body: string): Review {
 
 /** نص المنشور المرافق */
 export function caption(title: string, body: string, field: string): string {
-  const first = body.split(/\n+/).map((s) => s.trim()).find((s) => s && !/^[#>\-[]/.test(s)) ?? "";
+  const first = body.split(/\n+/).map((s) => s.trim()).find((s) => s && !/^[#>\-[!\u200b]/.test(s)) ?? "";
   const hook = first.split(/(?<=[.!؟])\s+/)[0] ?? "";
   const tag = (s: string) => "#" + s.trim().replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_|_$/g, "");
   return [title, hook, "اسحب للتفاصيل ←", [field, "صناعة المحتوى"].filter(Boolean).map(tag).join(" ")].filter(Boolean).join("\n\n");

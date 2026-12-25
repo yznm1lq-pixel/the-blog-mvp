@@ -22,7 +22,7 @@ export default function Dashboard() {
   return (
     <>
       <div className="pagehead">
-        <h1>أداء المحتوى</h1>
+        <h1>لوحة المؤشرات</h1>
         <Link className="btn primary" href="/board?new=1">أضف فكرة</Link>
       </div>
 

@@ -14,7 +14,7 @@ export default function Landing() {
 
       <header className="hero">
         <h1>محتواك يمشي من الفكرة إلى النشر في مكان واحد</h1>
-        <p>لوحة متابعة، مساحة كتابة تحوّل نشرتك إلى كروسيل بهوية جهتك، ومكتب يجمع فريقك مع وكلاء يساعدونه.</p>
+        <p>لوحة متابعة، مساحة كتابة تحوّل نشرتك إلى شرائح بهوية جهتك، ومكتب يجمع فريقك مع وكلاء يساعدونه.</p>
         <Link className="btn primary" href="/dashboard">افتح النسخة التجريبية</Link>
       </header>
 
@@ -34,7 +34,7 @@ export default function Landing() {
               <h3>{p.name}</h3>
               <div className="price">{p.price}</div>
               <ul>{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
-              <Link className="btn" href="/dashboard">جرّب باقة {p.name}</Link>
+              <Link className="btn" href={`/dashboard?plan=${p.id}`}>{p.id === "solo" ? "ابدأ ككاتب مجاناً" : `جرّب باقة ${p.name}`}</Link>
             </article>
           ))}
         </div>

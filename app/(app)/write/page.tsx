@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { CarouselStudio } from "@/components/carousel-studio";
+import { useEffect, useState } from "react";
+import { Editor } from "@/components/editor";
+import { Studio } from "@/components/studio";
 import { useStore } from "@/lib/store";
 import { STAGES, type Stage } from "@/lib/types";
 
 export default function Write() {
-  const { items, addItem, updateItem } = useStore();
+  const { items, addItem, updateItem, brand } = useStore();
   const [id, setId] = useState("");
   const [tab, setTab] = useState<"text" | "carousel">("text");
-  const area = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     const p = new URLSearchParams(location.search);
@@ -21,15 +21,6 @@ export default function Write() {
   }, []);
 
   const item = items.find((i) => i.id === id);
-  const words = item?.body.split(/\s+/).filter(Boolean).length ?? 0;
-
-  function insert(prefix: string) {
-    const t = area.current;
-    if (!t || !item) return;
-    const at = t.value.lastIndexOf("\n", t.selectionStart - 1) + 1;
-    updateItem(item.id, { body: t.value.slice(0, at) + prefix + t.value.slice(at) });
-    requestAnimationFrame(() => { t.focus(); t.selectionStart = t.selectionEnd = at + prefix.length; });
-  }
 
   return (
     <>
@@ -41,9 +32,14 @@ export default function Write() {
             {items.map((i) => <option key={i.id} value={i.id}>{i.title}</option>)}
           </select>
           <button className="btn" onClick={() => { setId(addItem({ title: "نشرة جديدة", stage: "writing" })); setTab("text"); }}>نشرة جديدة</button>
+          {item && (
+            <select aria-label="المرحلة" style={{ width: "auto" }} value={item.stage} onChange={(e) => updateItem(item.id, { stage: e.target.value as Stage })}>
+              {STAGES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+            </select>
+          )}
           <div className="seg">
             <button aria-pressed={tab === "text"} onClick={() => setTab("text")}>النشرة</button>
-            <button aria-pressed={tab === "carousel"} onClick={() => setTab("carousel")}>الكروسيل</button>
+            <button aria-pressed={tab === "carousel"} onClick={() => setTab("carousel")}>الشرائح</button>
           </div>
         </div>
       </div>
@@ -51,28 +47,9 @@ export default function Write() {
       {!item ? (
         <p className="glass pad">اختر مادة أو ابدأ نشرة جديدة.</p>
       ) : tab === "carousel" ? (
-        <CarouselStudio key={item.id} title={item.title} body={item.body} />
+        <Studio key={item.id} item={item} />
       ) : (
-        <section className="glass pad stack">
-          <input className="title-input" aria-label="عنوان النشرة" value={item.title} onChange={(e) => updateItem(item.id, { title: e.target.value })} />
-          <div className="row between">
-            <div className="row">
-              <button className="btn small" onClick={() => insert("## ")}>عنوان فرعي</button>
-              <button className="btn small" onClick={() => insert("- ")}>قائمة</button>
-              <button className="btn small" onClick={() => insert("> ")}>اقتباس</button>
-            </div>
-            <label className="row muted">المرحلة
-              <select style={{ width: "auto" }} value={item.stage} onChange={(e) => updateItem(item.id, { stage: e.target.value as Stage })}>
-                {STAGES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-              </select>
-            </label>
-          </div>
-          <textarea ref={area} className="paper" aria-label="نص النشرة" placeholder="ابدأ بموقف أو سؤال. اترك سطراً فارغاً بين الفقرات." value={item.body} onChange={(e) => updateItem(item.id, { body: e.target.value })} />
-          <div className="row between">
-            <span className="muted">{words} كلمة، قراءة {Math.max(1, Math.round(words / 180))} دقيقة. يُحفظ تلقائياً.</span>
-            <button className="btn primary" onClick={() => setTab("carousel")}>حوّلها إلى كروسيل</button>
-          </div>
-        </section>
+        <Editor key={item.id} title={item.title} body={item.body} brand={brand} onTitle={(title) => updateItem(item.id, { title })} onBody={(body) => updateItem(item.id, { body })} />
       )}
     </>
   );

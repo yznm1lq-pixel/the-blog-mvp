@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AGENT_COLORS } from "@/components/office-scene";
 import { caption, draftOutline, editReview, proofread } from "@/lib/agents";
-import { toSlides } from "@/lib/slides";
+import { toContent } from "@/lib/slides";
 import { useStore } from "@/lib/store";
 import { PLANS, type AgentKey } from "@/lib/types";
 
@@ -45,7 +45,7 @@ export default function Team() {
       if (!item.body.trim()) notes = ["المادة بلا نص. اكتبها أولاً أو اطلب من الكاتب هيكلاً."];
       else ({ notes, text } = key === "editor" ? editReview(item.body) : proofread(item.body));
     } else if (key === "designer") {
-      const n = toSlides(item.title, item.body, brand.name).length;
+      const n = toContent(item.title, item.body, brand.name).length;
       notes = [`النص يكفي ${n} شرائح بهوية ${brand.name}.`];
     } else {
       text = caption(item.title, item.body, brand.field);
@@ -91,7 +91,7 @@ export default function Team() {
             <div className="row">
               {key === "writer" && <button className="btn primary" onClick={() => apply("أُضيف الهيكل إلى المادة.", { body: item!.body.trim() ? `${item!.body}\n\n${fresh.text}` : fresh.text, stage: item!.stage === "idea" || item!.stage === "research" ? "writing" : item!.stage })}>أضفه إلى المادة</button>}
               {(key === "editor" || key === "proofreader") && fresh.text && fresh.text !== item!.body && <button className="btn primary" onClick={() => apply("طُبّقت التعديلات على النص.", { body: fresh.text })}>طبّق التعديلات</button>}
-              {key === "designer" && <Link className="btn primary" href={`/write?item=${item!.id}&tab=carousel`} onClick={() => item!.stage !== "published" && item!.stage !== "approved" && updateItem(item!.id, { stage: "design" })}>افتح الكروسيل</Link>}
+              {key === "designer" && <Link className="btn primary" href={`/write?item=${item!.id}&tab=carousel`} onClick={() => item!.stage !== "published" && item!.stage !== "approved" && updateItem(item!.id, { stage: "design" })}>افتح الشرائح</Link>}
               {key === "publisher" && <button className="btn" onClick={() => navigator.clipboard.writeText(fresh.text).then(() => setDone("نُسخ النص."), () => setDone("تعذّر النسخ. حدد النص وانسخه يدوياً."))}>انسخ النص</button>}
               {key === "publisher" && item!.stage === "approved" && <button className="btn primary" onClick={() => apply("سُجّلت المادة منشورة.", { stage: "published" })}>سجّلها منشورة</button>}
               <Link className="btn" href={`/write?item=${item!.id}`}>افتح المادة</Link>

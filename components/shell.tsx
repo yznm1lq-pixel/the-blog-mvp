@@ -1,22 +1,31 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { useStore } from "@/lib/store";
 import { PLANS, type PlanId } from "@/lib/types";
 
 const NAV = [
-  ["/dashboard", "الداشبورد", "#6c4dff"],
-  ["/board", "المتابعة", "#3f7bff"],
-  ["/write", "الكتابة", "#00b8cc"],
-  ["/office", "المكتب", "#ffab00"],
-  ["/team", "فزعة الفريق", "#ff5c8a"],
-  ["/brand", "هوية الجهة", "#14b86a"],
+  ["/dashboard", "لوحة المؤشرات", "#0f4c6e"],
+  ["/board", "المتابعة", "#3d6fa5"],
+  ["/write", "الكتابة", "#0f7f99"],
+  ["/office", "المكتب", "#0f8b8d"],
+  ["/team", "فزعة الفريق", "#2a9d8f"],
+  ["/brand", "هوية الجهة", "#2e7d5b"],
 ];
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const { plan, set, reset, saveError } = useStore();
+  const { plan, set, reset, saveError, brand } = useStore();
+  const router = useRouter();
+
+  useEffect(() => {
+    const wanted = new URLSearchParams(location.search).get("plan");
+    if (PLANS.some((p) => p.id === wanted)) set((s) => ({ ...s, plan: wanted as PlanId }));
+    // أول دخول: نبدأ بالهوية
+    if (!brand.configured && path !== "/brand") router.replace("/brand?welcome=1");
+  }, [path, brand.configured, router, set]);
   return (
     <div className="shell">
       <aside className="glass side">

@@ -13,6 +13,7 @@ export default function Board() {
   const [q, setQ] = useState("");
   const [openId, setOpenId] = useState("");
   const [over, setOver] = useState<Stage | "">("");
+  const [tab, setTab] = useState<Stage>("writing");
   const dialog = useRef<HTMLDialogElement>(null);
   const opened = items.find((i) => i.id === openId);
 
@@ -42,8 +43,8 @@ export default function Board() {
   function exportCsv() {
     // البادئة ' تمنع Excel من تنفيذ الخلايا كمعادلات
     const cell = (v: string) => `"${(/^[=+\-@]/.test(v) ? "'" + v : v).replace(/"/g, '""')}"`;
-    const rows = [["العنوان", "المرحلة", "المسؤول", "القناة", "الموعد", "الملاحظات"],
-      ...items.map((i) => [i.title, STAGES.find((s) => s.id === i.stage)!.label, name(i.assignee), i.channel, i.due, i.notes])];
+    const rows = [["العنوان", "المرحلة", "المسؤول", "القناة", "بدء العمل", "النشر المتوقع", "الملاحظات"],
+      ...items.map((i) => [i.title, STAGES.find((s) => s.id === i.stage)!.label, name(i.assignee), i.channel, i.startedAt, i.due, i.notes])];
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["\ufeff" + rows.map((r) => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
     a.download = "content-plan.csv";
@@ -77,11 +78,19 @@ export default function Board() {
       </div>
 
       {view === "board" ? (
+        <>
+        <div className="stagetabs">
+          {STAGES.map((s) => (
+            <button key={s.id} aria-pressed={tab === s.id} style={{ "--c": s.color } as React.CSSProperties} onClick={() => setTab(s.id)}>
+              {s.label}<b>{shown.filter((i) => i.stage === s.id).length}</b>
+            </button>
+          ))}
+        </div>
         <div className="kanban">
           {STAGES.map((s) => {
             const list = shown.filter((i) => i.stage === s.id);
             return (
-              <section key={s.id} className={`col${over === s.id ? " over" : ""}`} style={{ "--c": s.color } as React.CSSProperties}
+              <section key={s.id} className={`col${over === s.id ? " over" : ""}${tab === s.id ? " current" : ""}`} style={{ "--c": s.color } as React.CSSProperties}
                 onDragOver={(e) => { e.preventDefault(); setOver(s.id); }}
                 onDragLeave={() => setOver("")}
                 onDrop={(e) => { e.preventDefault(); setOver(""); move(e.dataTransfer.getData("text/plain"), s.id); }}>
@@ -91,7 +100,18 @@ export default function Board() {
                     <button className="title" onClick={() => setOpenId(i.id)}>{i.title}</button>
                     <span className="muted">{name(i.assignee)}، {i.channel}</span>
                     {i.notes && <span className="muted">{i.notes}</span>}
+                    {(i.startedAt || i.due) && (
+                      <span className="dates">
+                        {i.startedAt && <span>بدأ <bdi>{i.startedAt.slice(5)}</bdi></span>}
+                        {i.due && <span>النشر <bdi>{i.due.slice(5)}</bdi></span>}
+                      </span>
+                    )}
                     {stageSelect(i)}
+                    {STAGES[STAGES.findIndex((x) => x.id === s.id) + 1] && (
+                      <button className="btn small advance" onClick={() => move(i.id, STAGES[STAGES.findIndex((x) => x.id === s.id) + 1].id)}>
+                        انقلها إلى {STAGES[STAGES.findIndex((x) => x.id === s.id) + 1].label}
+                      </button>
+                    )}
                   </article>
                 ))}
                 {!list.length && <p className="muted">اسحب بطاقة إلى هنا.</p>}
@@ -99,17 +119,19 @@ export default function Board() {
             );
           })}
         </div>
+        </>
       ) : (
         <div className="glass pad tablewrap">
           <table>
-            <thead><tr><th>العنوان</th><th>المرحلة</th><th>المسؤول</th><th>الموعد</th><th>الملاحظات</th><th><span className="sr">فتح</span></th></tr></thead>
+            <thead><tr><th>العنوان</th><th>المرحلة</th><th>المسؤول</th><th>بدء العمل</th><th>النشر المتوقع</th><th>الملاحظات</th><th><span className="sr">فتح</span></th></tr></thead>
             <tbody>
               {shown.map((i) => (
                 <tr key={i.id}>
                   <td style={{ width: "28%" }}><input aria-label="العنوان" value={i.title} onChange={(e) => updateItem(i.id, { title: e.target.value })} /></td>
                   <td>{stageSelect(i)}</td>
                   <td>{ownerSelect(i)}</td>
-                  <td><input aria-label="الموعد" type="date" value={i.due} onChange={(e) => updateItem(i.id, { due: e.target.value })} /></td>
+                  <td><input aria-label="بدء العمل" type="date" value={i.startedAt} onChange={(e) => updateItem(i.id, { startedAt: e.target.value })} /></td>
+                  <td><input aria-label="النشر المتوقع" type="date" value={i.due} onChange={(e) => updateItem(i.id, { due: e.target.value })} /></td>
                   <td style={{ width: "28%" }}><input aria-label="الملاحظات" value={i.notes} onChange={(e) => updateItem(i.id, { notes: e.target.value })} /></td>
                   <td><button className="btn small" onClick={() => setOpenId(i.id)}>فتح</button></td>
                 </tr>
@@ -128,7 +150,8 @@ export default function Board() {
             <label className="field">القناة
               <select value={opened.channel} onChange={(e) => updateItem(opened.id, { channel: e.target.value })}>{CHANNELS.map((c) => <option key={c}>{c}</option>)}</select>
             </label>
-            <label className="field">الموعد<input type="date" value={opened.due} onChange={(e) => updateItem(opened.id, { due: e.target.value })} /></label>
+            <label className="field">تاريخ بدء العمل<input type="date" value={opened.startedAt} onChange={(e) => updateItem(opened.id, { startedAt: e.target.value })} /></label>
+            <label className="field">موعد النشر المتوقع<input type="date" value={opened.due} onChange={(e) => updateItem(opened.id, { due: e.target.value })} /></label>
             <label className="field wide">ملاحظات<textarea rows={4} value={opened.notes} onChange={(e) => updateItem(opened.id, { notes: e.target.value })} /></label>
             <div className="row between wide">
               <div className="row">

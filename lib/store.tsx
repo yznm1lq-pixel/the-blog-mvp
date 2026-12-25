@@ -2,10 +2,20 @@
 
 // مخزن تجريبي يحفظ في متصفح المستخدم. عند ربط Supabase يُستبدل هذا الملف فقط.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { seed } from "./seed";
+import { defaultBrand, seed } from "./seed";
 import type { Activity, Item, Stage, State } from "./types";
 
 const KEY = "almodawana:v1";
+
+/** يكمّل بيانات النسخة السابقة بالحقول الجديدة */
+function migrate(s: State): State {
+  const d = defaultBrand();
+  return {
+    ...s,
+    brand: { ...d, ...s.brand, roles: { ...d.roles, ...s.brand?.roles } },
+    items: s.items.map((i) => ({ ...i, startedAt: i.startedAt ?? "" })),
+  };
+}
 export const uid = () => Math.random().toString(36).slice(2, 9);
 
 type Store = State & {
@@ -23,7 +33,8 @@ const Ctx = createContext<Store | null>(null);
 
 export function withStage(item: Item, stage: Stage): Item {
   const publishedAt = stage === "published" ? item.publishedAt || new Date().toISOString() : "";
-  return { ...item, stage, publishedAt };
+  const startedAt = item.startedAt || (stage === "idea" ? "" : new Date().toLocaleDateString("en-CA"));
+  return { ...item, stage, publishedAt, startedAt };
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
@@ -36,10 +47,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const raw = localStorage.getItem(KEY);
       if (raw) loaded = JSON.parse(raw) as State;
     } catch {}
-    setState(loaded && Array.isArray(loaded.items) && Array.isArray(loaded.members) ? loaded : seed());
+    setState(loaded && Array.isArray(loaded.items) && Array.isArray(loaded.members) ? migrate(loaded) : seed());
     // مزامنة بين التبويبات
     const onStorage = (e: StorageEvent) => {
-      if (e.key === KEY && e.newValue) setState(JSON.parse(e.newValue) as State);
+      if (e.key === KEY && e.newValue) setState(migrate(JSON.parse(e.newValue) as State));
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -67,7 +78,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const id = uid();
         const item: Item = {
           id, title: "فكرة جديدة", stage: "idea", notes: "", body: "", channel: "النشرة البريدية",
-          assignee: "me", due: "", createdAt: new Date().toISOString(), publishedAt: "", ...partial,
+          assignee: "me", due: "", startedAt: "", createdAt: new Date().toISOString(), publishedAt: "", ...partial,
         };
         set((s) => ({ ...s, items: [withStage(item, item.stage), ...s.items] }));
         return id;
