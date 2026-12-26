@@ -1,5 +1,6 @@
 import type { SampleInfo } from "./analyze";
 import type { Design } from "./design";
+import type { Style } from "./style";
 export const STAGES = [
   { id: "idea", label: "أفكار", color: "color-mix(in srgb, var(--a2) 80%, var(--p))" },
   { id: "research", label: "قيد البحث", color: "color-mix(in srgb, var(--a2) 55%, var(--p))" },
@@ -65,6 +66,7 @@ export type Brand = {
   bodyFont: string;
   samples: string[]; // معرّفات صور تصاميم سابقة
   sampleInfo: Record<string, SampleInfo>;
+  styles?: Style[]; // قوالب خاصة من ملفات مرفوعة
   theme: "house" | "brand"; // ألوان واجهة المنصة
   configured: boolean;
 };

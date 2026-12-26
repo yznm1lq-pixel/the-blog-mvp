@@ -71,11 +71,11 @@ export default function Team() {
     if (!cloud || !item) return;
     setDone("ننشر…");
     try {
-      const id = await publish(cloud, item, brand);
+      const { id, listed } = await publish(cloud, item, brand);
       updateItem(item.id, { stage: "published" });
       note(agent.name, `نشر «${item.title}»`);
       setPublished(`/nashrat/${id}`);
-      setDone("نُشرت المادة.");
+      setDone(listed ? "نُشرت المادة." : "نُشرت المادة ولها رابط مباشر. تظهر في صفحة النشرات العامة بعد اعتماد مساحتكم.");
     } catch {
       setDone("تعذّر النشر. تأكد من صلاحيتك وحاول مرة ثانية.");
     }

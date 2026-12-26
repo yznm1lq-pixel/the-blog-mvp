@@ -4,6 +4,7 @@ import { on } from "./color.ts";
 import type { Design, El, Mode, Slide } from "./design";
 import { SIZES } from "./design.ts";
 import { toContent, type Content } from "./slides.ts";
+import type { DNA } from "./style";
 import type { Brand } from "./types";
 
 let n = 0;
@@ -116,18 +117,72 @@ function fromSample(id: string, c: Content, h: number, brand: Brand): Slide {
   return { id: eid(), bg: "bg", bgImage: id, els };
 }
 
+/** زخرفة هندسية بألوان المصدر: كبيرة في الغلاف وهادئة في الداخل */
+function motifEls(m: NonNullable<DNA["motif"]>, big: boolean, h: number): El[] {
+  const c = (k: number) => m.colors[k % m.colors.length];
+  const size = big ? 1 : 0.22;
+  if (m.kind === "layers") {
+    const parts = [0.1, 0.07, 0.05].map((v) => Math.round(h * v * size));
+    let y = h;
+    return parts.map((t, k) => { y -= t; return rect(0, y, 1080, t, c(k)); });
+  }
+  if (m.kind === "columns")
+    return [0.24, 0.17, 0.2, 0.12, 0.15].map((v, k) => {
+      const t = Math.round(h * v * size);
+      return rect(k * 110, h - t, 110, t, c(k));
+    });
+  const d = Math.round(520 * (big ? 1 : 0.34));
+  return [oval(-d * 0.35, h - d * 0.65, d, d, c(0)), oval(d * 0.4, h - d * 0.35, d * 0.6, d * 0.6, c(1)), oval(d * 0.12, h - d * 0.95, d * 0.28, d * 0.28, c(2))];
+}
+
+/** قالب مبني على بصمة تصميم مستخرجة من ملفات */
+function fromStyle(dna: DNA, c: Content, i: number, total: number, h: number, brand: Brand): El[] {
+  const cut = (s: string) => dna.bands.find((b) => b.side === s)?.size ?? 0;
+  const pad = 1080 * dna.margin;
+  const x = Math.round(1080 * cut("left") + pad), w = Math.round(1080 * (1 - cut("left") - cut("right")) - pad * 2);
+  const top = Math.round(h * cut("top")), bottom = Math.round(h * (1 - cut("bottom")));
+  const fill = dna.ink, align = dna.align;
+  const cover = c.kind === "cover" || c.kind === "end";
+  const bands = dna.bands.map((b) => {
+    const t = Math.round(b.size * (b.side === "top" || b.side === "bottom" ? h : 1080));
+    return b.side === "top" ? rect(0, 0, 1080, t, b.color) : b.side === "bottom" ? rect(0, h - t, 1080, t, b.color) : rect(b.side === "right" ? 1080 - t : 0, 0, t, h, b.color);
+  });
+  if (dna.motif) bands.push(...motifEls(dna.motif, cover, h));
+  const lx = dna.logo.h === "right" ? x + w - 220 : dna.logo.h === "left" ? x : x + (w - 220) / 2;
+  const ly = dna.logo.v === "top" ? top + 50 : bottom - 100;
+  const mark: El = { ...logo(Math.round(lx), ly, fill), align };
+  const start = Math.max(top + (dna.logo.v === "top" ? 150 : 90), 0);
+  const room = dna.motif ? Math.round(h * (cover ? 0.25 : 0.08)) : 0;
+  const end = bottom - room - (dna.logo.v === "bottom" ? 140 : 70);
+  const tick = (y: number) => rect(align === "center" ? x + w / 2 - 40 : x + w - 70, y, align === "center" ? 80 : 70, 6, dna.accent);
+  if (cover) {
+    const y = Math.round(Math.max(start + 40, Math.min(h * dna.titleY, end - 420)));
+    const sub = c.kind === "end" ? [c.body, brand.handle].filter(Boolean).join("\n") : brand.tagline;
+    const image = c.kind === "cover" && c.image && y - start > 220 ? [pic(c.image, x, start, w, y - start - 60, { radius: 18 })] : [];
+    return [...bands, ...image, tick(y), head(c.title, x, y + 40, w, 320, 82, { fill, align }), text(sub, x, y + 390, w, Math.max(60, end - y - 390), 32, { fill, align }), mark];
+  }
+  const count = text(`${i + 1} / ${total}`, dna.logo.h === "left" || dna.motif ? x + w - 160 : x, dna.logo.v === "top" ? bottom - room - 70 : ly + 8, 160, 44, 26, { align: dna.logo.h === "left" || dna.motif ? "right" : "left", fill });
+  return [...bands, ...body(c, x, start + 30, w, end - start - 60, c.kind === "list" ? "right" : align, fill).map((e) => (e.type === "ellipse" ? { ...e, fill: dna.accent } : e)), mark, count];
+}
+
 export function buildSlides(familyId: string, title: string, bodyText: string, brand: Brand, size: Design["size"]): Slide[] {
   const content = toContent(title, bodyText, brand.name);
   const { h } = SIZES[size];
   const sample = familyId.startsWith("sample:") ? familyId.slice(7) : "";
+  const style = familyId.startsWith("style:") ? brand.styles?.find((s) => `style:${s.id}` === familyId) : undefined;
   const family = FAMILIES.find((f) => f.id === familyId) ?? FAMILIES[0];
   return content.map((c, i) =>
     sample
       ? fromSample(sample, c, h, brand)
-      : // لا إطارات صور فارغة في المخرجات
+      : style
+        ? { id: eid(), bg: style.dna.bg, els: fromStyle(style.dna, c, i, content.length, h, brand).filter((e) => !(e.type === "image" && !e.src)) }
+        : // لا إطارات صور فارغة في المخرجات
         { id: eid(), bg: "bg", els: family.layout({ c, i, total: content.length, h, brand }).filter((e) => !(e.type === "image" && !e.src)) },
   );
 }
+
+/** قالب الجهة الخاص أولاً إن وُجد */
+export const defaultFamily = (brand: Brand) => (brand.styles?.[0] ? `style:${brand.styles[0].id}` : FAMILIES[0].id);
 
 export function buildDesign(familyId: string, title: string, bodyText: string, brand: Brand, size: Design["size"] = "portrait", mode?: Mode): Design {
   return { family: familyId, size, mode: mode ?? FAMILIES.find((f) => f.id === familyId)?.mode ?? "light", slides: buildSlides(familyId, title, bodyText, brand, size) };

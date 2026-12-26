@@ -9,3 +9,7 @@
 - URL Configuration: اجعل Site URL رابط الموقع.
 
 بلاغات الدعم في جدول `support_reports`.
+
+## صفحة النشرات
+لا تظهر في `/nashrat` إلا نشرات المساحات المعتمدة (الرابط المباشر للنشرة يعمل دائماً).
+لاعتماد مساحة: Table Editor ← `workspaces` ← فعّل `listed`. ترحيل: `publications_listing_approval`.

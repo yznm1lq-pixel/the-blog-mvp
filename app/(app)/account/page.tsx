@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { currentUser, members, roleName, ROLES, type Role, type Row } from "@/lib/cloud";
+import { mediaData } from "@/lib/media";
 import { useStore } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 
@@ -54,16 +55,25 @@ function Setup() {
   const [name, setName] = useState(brand.name);
   const [code, setCode] = useState("");
   const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
   useEffect(() => setCode(new URLSearchParams(location.search).get("join") ?? ""), []);
 
   async function run(kind: "create" | "join") {
     if (!person.trim()) return setMsg("اكتب اسمك أولاً.");
-    const { error } = kind === "create"
-      // تنتقل الهوية التي عبّأتها في التجربة، بلا المواد التجريبية
-      ? await supabase.rpc("create_workspace", { workspace_name: name.trim(), person: person.trim(), initial: { items: [], log: [], brand: { ...brand, name: name.trim(), samples: [], sampleInfo: {} } } })
+    setBusy(true); setMsg("");
+    const { data: ws, error } = kind === "create"
+      // تنتقل الهوية والقوالب التي جهزتها في التجربة، بلا المواد التجريبية
+      ? await supabase.rpc("create_workspace", { workspace_name: name.trim(), person: person.trim(), initial: { items: [], log: [], brand: { ...brand, name: name.trim() } } })
       : await supabase.rpc("join_workspace", { invite: code.trim(), person: person.trim() });
-    if (error) setMsg(explain(error.message));
-    else location.assign("/dashboard");
+    if (error) { setBusy(false); return setMsg(explain(error.message)); }
+    // صور المنشورات المرفوعة محفوظة على هذا الجهاز، فنرفعها للمساحة الجديدة
+    if (kind === "create") {
+      for (const id of brand.samples) {
+        const image = await mediaData(id).catch(() => undefined);
+        if (image) await supabase.from("media").insert({ workspace_id: ws, id, data: image });
+      }
+    }
+    location.assign("/dashboard");
   }
 
   return (
@@ -72,14 +82,14 @@ function Setup() {
         <label className="field">اسمك<input maxLength={40} value={person} onChange={(e) => setPerson(e.target.value)} /></label>
         <h2>أنشئ مساحة لفريقك</h2>
         <label className="field">اسم الجهة<input maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <button className="btn primary" disabled={!name.trim()} onClick={() => run("create")}>أنشئ المساحة</button>
+        <button className="btn primary" disabled={busy || !name.trim()} onClick={() => run("create")}>أنشئ المساحة</button>
       </section>
       <section className="glass pad stack">
         <h2>أو انضم لفريق</h2>
         <label className="field">رمز الدعوة<input dir="ltr" value={code} onChange={(e) => setCode(e.target.value)} /></label>
-        <button className="btn" disabled={!code.trim()} onClick={() => run("join")}>انضم</button>
-        <p role="status">{msg}</p>
+        <button className="btn" disabled={busy || !code.trim()} onClick={() => run("join")}>انضم</button>
       </section>
+      <p role="status">{msg}</p>
     </div>
   );
 }

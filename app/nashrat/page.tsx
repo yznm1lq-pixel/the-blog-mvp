@@ -13,7 +13,7 @@ export default function Nashrat() {
   const [space, setSpace] = useState("");
 
   useEffect(() => {
-    supabase.from("publications").select("id,title,author,published_at,workspace_id,space:brand->>name").order("published_at", { ascending: false }).limit(60)
+    supabase.from("publications").select("id,title,author,published_at,workspace_id,space:brand->>name").eq("listed", true).order("published_at", { ascending: false }).limit(60)
       .then(({ data, error }) => (error ? setFailed(true) : setRows(data as unknown as Row[])));
   }, []);
 
@@ -35,7 +35,7 @@ export default function Nashrat() {
       )}
       {failed ? <p className="notice">تعذّر تحميل النشرات. حدّث الصفحة.</p>
         : !shown ? <p>لحظة…</p>
-        : !shown.length ? <p className="glass pad">لا توجد نشرات منشورة بعد. أول نشرة تنشرها من «الفزعة» تظهر هنا.</p>
+        : !shown.length ? <p className="glass pad">لا توجد نشرات منشورة بعد. تظهر هنا نشرات المساحات المعتمدة.</p>
         : (
           <ul className="posts">
             {shown.map((r) => (

@@ -8,6 +8,8 @@ import { renderSlide, SIZES } from "@/lib/design";
 import { FONTS, loadFonts } from "@/lib/fonts";
 import { loadImage, saveImage, shrink, useImages } from "@/lib/media";
 import { useStore } from "@/lib/store";
+import { pagesFrom } from "@/lib/files";
+import { inspire, mergeDNA, readDNA, type Style } from "@/lib/style";
 import { buildDesign, FAMILIES, FIELDS } from "@/lib/templates";
 import type { Brand, Roles } from "@/lib/types";
 
@@ -32,14 +34,37 @@ async function swatchesOf(dataUrl: string): Promise<Swatch[]> {
   return extractSwatches(c.getImageData(0, 0, cv.width, cv.height).data);
 }
 
-async function analyzeFile(file: File) {
+async function pixelsOf(file: Blob) {
   const img = await loadImage(await shrink(file, 1600));
   const cv = document.createElement("canvas");
   cv.width = 270;
   cv.height = Math.max(1, Math.round((270 * img.naturalHeight) / img.naturalWidth));
   const c = cv.getContext("2d")!;
   c.drawImage(img, 0, 0, cv.width, cv.height);
-  return analyze(c.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
+  return { data: c.getImageData(0, 0, cv.width, cv.height).data, width: cv.width, height: cv.height };
+}
+
+/** معاينة قالب خاص: غلاف وشريحة قائمة */
+function StylePreview({ style, brand }: { style: Style; brand: Brand }) {
+  const refs = useRef<(HTMLCanvasElement | null)[]>([]);
+  useEffect(() => {
+    let live = true;
+    Promise.all([loadFonts(brand.headFont, brand.bodyFont), brand.logo ? loadImage(brand.logo).catch(() => undefined) : undefined]).then(([, logo]) => {
+      if (!live) return;
+      const text = "هكذا يظهر محتواكم.\n\n## ما نقدمه\n- محتوى منتظم\n- هوية ثابتة\n- جمهور يعرفكم";
+      const d = buildDesign(`style:${style.id}`, "عنوان منشوركم القادم", text, brand);
+      const list = [d.slides[0], d.slides.find((s) => s.els.some((e) => e.text === "محتوى منتظم")) ?? d.slides[1]];
+      list.forEach((s, k) => {
+        const cv = refs.current[k], c = cv?.getContext("2d");
+        if (!cv || !c) return;
+        const { w, h } = SIZES[d.size];
+        cv.width = w * 0.25; cv.height = h * 0.25; c.scale(0.25, 0.25);
+        renderSlide(c, s, { brand, mode: d.mode, w, h, images: { logo } });
+      });
+    });
+    return () => { live = false; };
+  }, [style, brand]);
+  return <div className="row">{[0, 1].map((k) => <canvas key={k} ref={(cv) => { refs.current[k] = cv; }} aria-label={style.name} />)}</div>;
 }
 
 /** القالب الناتج من منشور سابق، بنص تجريبي */
@@ -110,18 +135,68 @@ export default function BrandPage() {
     }
   }
 
-  async function uploadSamples(files: FileList | null) {
-    if (!files) return;
-    for (const f of [...files].slice(0, 6 - brand.samples.length)) {
+  const [busy, setBusy] = useState(false);
+
+  /** يقرأ كل الصفحات (صور أو PDF) ويستخرج بصمتها */
+  async function readFiles(files: File[]) {
+    const pages: Blob[] = [];
+    const dnas = [];
+    let failed = 0;
+    for (const f of files.slice(0, 12)) {
       try {
-        const info = await analyzeFile(f);
-        const id = await saveImage(f);
-        set((s) => ({ ...s, brand: { ...s.brand, samples: [...s.brand.samples, id], sampleInfo: { ...s.brand.sampleInfo, [id]: info } } }));
+        for (const page of await pagesFrom(f)) {
+          const px = await pixelsOf(page);
+          pages.push(page);
+          dnas.push(readDNA(px.data, px.width, px.height));
+        }
       } catch {
-        setMsg("إحدى الصور لم تُقرأ. ارفع المنشورات كصور PNG أو JPG.");
+        failed++;
       }
     }
+    setMsg(failed ? "تعذّرت قراءة أحد الملفات. المقبول: PNG وJPG وPDF." : "");
+    return { pages, dnas };
   }
+
+  async function uploadPrevious(files: File[]) {
+    if (!files.length) return;
+    setBusy(true);
+    try {
+      const { pages, dnas } = await readFiles(files);
+      if (!dnas.length) return;
+      const style: Style = { id: `own-${Date.now()}`, name: `قالب ${brand.name.trim() || "جهتكم"}`, kind: "own", dna: mergeDNA(dnas) };
+      set((s) => ({ ...s, brand: { ...s.brand, styles: [style, ...(s.brand.styles ?? []).filter((x) => x.kind !== "own")] } }));
+      for (const page of pages.slice(0, 6 - brand.samples.length)) {
+        const px = await pixelsOf(page);
+        const info = analyze(px.data, px.width, px.height);
+        const id = await saveImage(page);
+        set((s) => ({ ...s, brand: { ...s.brand, samples: [...s.brand.samples, id], sampleInfo: { ...s.brand.sampleInfo, [id]: info } } }));
+      }
+    } catch {
+      setMsg("تعذّر حفظ الصفحات. جرّب ملفاً أصغر.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function uploadInspiration(files: File[]) {
+    if (!files.length) return;
+    setBusy(true);
+    try {
+      const { dnas } = await readFiles(files);
+      if (!dnas.length) return;
+      const list: Style[] = inspire(dnas[0].motif ? dnas[0] : mergeDNA(dnas)).map((dna, k) => ({ id: `in-${Date.now()}-${k}`, name: `مستلهم ${k + 1}`, kind: "inspired", dna }));
+      set((s) => ({ ...s, brand: { ...s.brand, styles: [...(s.brand.styles ?? []).filter((x) => x.kind === "own"), ...list] } }));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const picker = (label: string, use: (f: File[]) => void) => (
+    <label className="drop-zone small" aria-busy={busy}>
+      <span>{busy ? "نقرأ الملفات…" : label}</span>
+      <input type="file" hidden multiple disabled={busy} accept="image/png,image/jpeg,image/webp,application/pdf" onChange={(e) => { use([...(e.target.files ?? [])]); e.target.value = ""; }} />
+    </label>
+  );
 
   const checks = [brand.name, brand.field, brand.tagline, brand.about, brand.audience, brand.tone.length, brand.logo, brand.handle];
   const done = Math.round((checks.filter(Boolean).length / checks.length) * 100);
@@ -222,9 +297,31 @@ export default function BrandPage() {
 
       <section className="glass pad stack">
         <div>
-          <h2>قوالب من منشوراتكم السابقة</h2>
-          <p className="muted">ارفع حتى 6 منشورات. نحدد الخلفية، ونمسح النص القديم من وسطها، ونبقي ما في الأطراف (الشعار والتذييل)، ثم تكتبون في مكانه. أدق ما يكون مع الخلفيات السادة.</p>
+          <h2>قوالبكم الخاصة</h2>
+          <p className="muted">ملفاتكم تُقرأ على جهازكم. المقبول: صور وPDF (صدّر العرض التقديمي PDF أولاً).</p>
         </div>
+        <div className="uploads">
+          <div className="stack">
+            <b>من محتواكم السابق</b>
+            <p className="muted">ارفعوا منشورات أو ملفات قديمة، ونستخرج منها قالباً باسم الجهة: الخلفية والألوان ومكان العنوان والشعار.</p>
+            {picker("+ ارفع المحتوى السابق", uploadPrevious)}
+          </div>
+          <div className="stack">
+            <b>من مصدر إلهام</b>
+            <p className="muted">ارفعوا أي شي يلهمكم: تصميم، منظر، قماش، مبنى. من التصميم نأخذ تكوينه، ومن الصورة ألوانها واتجاه خطوطها، ونطلع ثلاث نسخ بشعاركم.</p>
+            {picker("+ ارفع مصدر الإلهام", uploadInspiration)}
+          </div>
+        </div>
+        <div className="row" style={{ alignItems: "start" }}>
+          {(brand.styles ?? []).map((st) => (
+            <figure key={st.id} className="sample">
+              <StylePreview style={st} brand={brand} />
+              <figcaption><b>{st.name}</b></figcaption>
+              <button className="btn small danger" onClick={() => update({ styles: brand.styles!.filter((x) => x.id !== st.id) })}>أزله</button>
+            </figure>
+          ))}
+        </div>
+        {brand.samples.length > 0 && <div><b>اكتبوا فوق منشوراتكم نفسها</b><p className="muted">نمسح النص القديم من وسط الصفحة ونبقي الأطراف. أدق ما يكون مع الخلفيات السادة.</p></div>}
         <div className="row" style={{ alignItems: "start" }}>
           {brand.samples.map((id) => {
             const info = brand.sampleInfo[id];
@@ -242,7 +339,6 @@ export default function BrandPage() {
               </figure>
             );
           })}
-          {brand.samples.length < 6 && <label className="drop-zone small"><span>+ ارفع منشورات</span><input type="file" hidden multiple accept="image/*" onChange={(e) => { uploadSamples(e.target.files); e.target.value = ""; }} /></label>}
         </div>
         <p role="status" className="muted">{msg}</p>
         <div className="row"><button className="btn primary" disabled={!brand.name.trim()} onClick={finish}>{welcome ? "احفظ وابدأ" : "تم"}</button></div>
