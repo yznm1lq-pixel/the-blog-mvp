@@ -5,8 +5,11 @@ import { Box, Chair, Desk, Glass, PAL, Plant, poly, proj, sceneBounds } from "./
 import { DEPTS, type Member } from "@/lib/types";
 
 const CW = 7, RD = 6.6, GAP = 1, WALL = 2.6;
-export const AGENT_COLORS: Record<string, string> = { writer: "#3d6fa5", editor: "#0f4c6e", proofreader: "#0f7f99", designer: "#2a9d8f", publisher: "#2e7d5b" };
-const HUMAN_COLORS = ["#1f6f8b", "#34536b", "#3f8f86", "#5b7db1", "#2f6f57"];
+export const AGENT_COLORS: Record<string, string> = {
+  ideator: "color-mix(in srgb, var(--a2) 85%, var(--p))", researcher: "color-mix(in srgb, var(--a2) 55%, var(--p))", writer: "var(--p)",
+  linguist: "color-mix(in srgb, var(--p) 65%, var(--ink))", designer: "color-mix(in srgb, var(--p) 45%, var(--a))", publisher: "var(--ink)",
+};
+const HUMAN_COLORS = ["#6b5b7e", "#4a5578", "#9a6f78", "#565a86", "#7d6a72"];
 
 function Figure({ m, ax, ay, color }: { m: Member; ax: number; ay: number; color: string }) {
   return m.kind === "agent" ? (

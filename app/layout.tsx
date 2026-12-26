@@ -30,9 +30,9 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "المدونة | منصة صناعة المحتوى",
-  description: "من الفكرة إلى النشر في مكان واحد: متابعة، كتابة، كروسيل، ومكتب يجمع فريقك ووكلاءه.",
+  description: "من الفكرة إلى النشر في مكان واحد: متابعة، كتابة، شرائح، ومكتب يجمع فريقك ووكلاءه.",
 };
-export const viewport: Viewport = { themeColor: "#eef4f5" };
+export const viewport: Viewport = { themeColor: "#1a1d46" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

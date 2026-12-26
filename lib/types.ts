@@ -1,12 +1,13 @@
+import type { SampleInfo } from "./analyze";
 import type { Design } from "./design";
 export const STAGES = [
-  { id: "idea", label: "أفكار", color: "#6b7fa8" },
-  { id: "research", label: "قيد البحث", color: "#3d6fa5" },
-  { id: "writing", label: "قيد الكتابة", color: "#0f7f99" },
-  { id: "editing", label: "تحت التحرير", color: "#0f8b8d" },
-  { id: "design", label: "تصميم", color: "#2a9d8f" },
-  { id: "approved", label: "معتمد", color: "#1f6f8b" },
-  { id: "published", label: "منشور", color: "#2e7d5b" },
+  { id: "idea", label: "أفكار", color: "color-mix(in srgb, var(--a2) 80%, var(--p))" },
+  { id: "research", label: "قيد البحث", color: "color-mix(in srgb, var(--a2) 55%, var(--p))" },
+  { id: "writing", label: "قيد الكتابة", color: "color-mix(in srgb, var(--a2) 30%, var(--p))" },
+  { id: "editing", label: "تحت التحرير", color: "var(--p)" },
+  { id: "design", label: "تصميم", color: "color-mix(in srgb, var(--p) 65%, var(--ink))" },
+  { id: "approved", label: "معتمد", color: "color-mix(in srgb, var(--p) 35%, var(--ink))" },
+  { id: "published", label: "منشور", color: "var(--ink)" },
 ] as const;
 
 export type Stage = (typeof STAGES)[number]["id"];
@@ -26,13 +27,13 @@ export type Item = {
   publishedAt: string;
 };
 
-export type AgentKey = "writer" | "editor" | "proofreader" | "designer" | "publisher";
+export type AgentKey = "ideator" | "researcher" | "writer" | "linguist" | "designer" | "publisher";
 export type Dept = "admin" | "editorial" | "studio";
 
 export const DEPTS: { id: Dept; name: string; color: string }[] = [
-  { id: "editorial", name: "غرفة التحرير", color: "#6b7fa8" },
-  { id: "studio", name: "استوديو التصميم والنشر", color: "#2a9d8f" },
-  { id: "admin", name: "مكتب الإدارة", color: "#0f7f99" },
+  { id: "editorial", name: "غرفة التحرير", color: "var(--p)" },
+  { id: "studio", name: "استوديو التصميم والنشر", color: "var(--a2)" },
+  { id: "admin", name: "مكتب الإدارة", color: "var(--ink)" },
 ];
 
 export type Member = {
@@ -63,10 +64,14 @@ export type Brand = {
   headFont: string;
   bodyFont: string;
   samples: string[]; // معرّفات صور تصاميم سابقة
+  sampleInfo: Record<string, SampleInfo>;
+  theme: "house" | "brand"; // ألوان واجهة المنصة
   configured: boolean;
 };
 
 export type PlanId = "solo" | "team" | "org";
+
+const ALL_AGENTS: AgentKey[] = ["ideator", "researcher", "writer", "linguist", "designer", "publisher"];
 
 export const PLANS: {
   id: PlanId;
@@ -76,9 +81,9 @@ export const PLANS: {
   agents: AgentKey[];
   features: string[];
 }[] = [
-  { id: "solo", name: "الكاتب", price: "مجاناً", seats: 1, agents: ["proofreader", "designer"], features: ["لوحة المتابعة والكتابة", "شرائح بهويتك", "المدقق والمصمم"] },
-  { id: "team", name: "الفريق", price: "149 ر.س / شهرياً", seats: 6, agents: ["writer", "editor", "proofreader", "designer", "publisher"], features: ["حتى 6 أعضاء", "المكتب الافتراضي", "فزعة الفريق كاملة (5 وكلاء)"] },
-  { id: "org", name: "الجهة", price: "499 ر.س / شهرياً", seats: Infinity, agents: ["writer", "editor", "proofreader", "designer", "publisher"], features: ["أعضاء بلا حد", "فزعة الفريق كاملة", "هوية الجهة على كل المخرجات"] },
+  { id: "solo", name: "الكاتب", price: "مجاناً", seats: 1, agents: ["ideator", "linguist", "designer"], features: ["المسار والمحبرة", "مصمم الشرائح بهويتك", "شرارة وسيبويه وريشة"] },
+  { id: "team", name: "الفريق", price: "49 ر.س / شهرياً", seats: 5, agents: ALL_AGENTS, features: ["حتى 5 أعضاء", "المكتب الافتراضي", "الوكلاء الستة"] },
+  { id: "org", name: "الجهة", price: "149 ر.س / شهرياً", seats: Infinity, agents: ALL_AGENTS, features: ["أعضاء بلا حد", "الوكلاء الستة", "المنصة كلها بألوان جهتكم"] },
 ];
 
 export type Activity = { id: string; who: string; text: string; at: string };

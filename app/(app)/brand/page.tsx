@@ -2,12 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { analyze } from "@/lib/analyze";
 import { assess, deriveRoles, extractSwatches, type Swatch } from "@/lib/color";
 import { renderSlide, SIZES } from "@/lib/design";
 import { FONTS, loadFonts } from "@/lib/fonts";
 import { loadImage, saveImage, shrink, useImages } from "@/lib/media";
 import { useStore } from "@/lib/store";
-import { buildDesign, familyFor, FIELDS } from "@/lib/templates";
+import { buildDesign, FAMILIES, FIELDS } from "@/lib/templates";
 import type { Brand, Roles } from "@/lib/types";
 
 const TONES = ["رسمية", "ودّية", "ملهمة", "تعليمية", "جريئة", "هادئة", "تحليلية", "مرحة"];
@@ -31,6 +32,32 @@ async function swatchesOf(dataUrl: string): Promise<Swatch[]> {
   return extractSwatches(c.getImageData(0, 0, cv.width, cv.height).data);
 }
 
+async function analyzeFile(file: File) {
+  const img = await loadImage(await shrink(file, 1600));
+  const cv = document.createElement("canvas");
+  cv.width = 270;
+  cv.height = Math.max(1, Math.round((270 * img.naturalHeight) / img.naturalWidth));
+  const c = cv.getContext("2d")!;
+  c.drawImage(img, 0, 0, cv.width, cv.height);
+  return analyze(c.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
+}
+
+/** القالب الناتج من منشور سابق، بنص تجريبي */
+function Processed({ id, brand, image }: { id: string; brand: Brand; image?: HTMLImageElement }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    loadFonts(brand.headFont, brand.bodyFont).then(() => {
+      const cv = ref.current, c = cv?.getContext("2d");
+      if (!cv || !c || !image) return;
+      const d = buildDesign(`sample:${id}`, "عنوان منشوركم الجديد", "نص", brand);
+      const { w, h } = SIZES[d.size];
+      cv.width = w * 0.25; cv.height = h * 0.25; c.scale(0.25, 0.25);
+      renderSlide(c, d.slides[0], { brand, mode: d.mode, w, h, images: { [id]: image } });
+    });
+  }, [id, brand, image]);
+  return <canvas ref={ref} aria-label="القالب الناتج" />;
+}
+
 function Preview({ brand }: { brand: Brand }) {
   const refs = useRef<(HTMLCanvasElement | null)[]>([]);
   const [logo, setLogo] = useState<HTMLImageElement>();
@@ -43,7 +70,7 @@ function Preview({ brand }: { brand: Brand }) {
     loadFonts(brand.headFont, brand.bodyFont).then(() => {
       if (!live) return;
       const sample = `${brand.about || "هنا يظهر نص نشرتكم بخطكم وألوانكم."}\n\n## ما نقدمه\n- محتوى منتظم\n- هوية ثابتة\n- جمهور يعرفكم`;
-      const d = buildDesign(familyFor(brand.field).id, brand.tagline || "أول منشور بهويتكم", sample, brand);
+      const d = buildDesign(FAMILIES[0].id, brand.tagline || "أول منشور بهويتكم", sample, brand);
       const list = [d.slides[0], d.slides.find((s) => s.els.some((e) => e.text === "محتوى منتظم")) ?? d.slides[1], d.slides[d.slides.length - 1]];
       list.forEach((s, k) => {
         const cv = refs.current[k], c = cv?.getContext("2d");
@@ -75,7 +102,7 @@ export default function BrandPage() {
       const logo = await shrink(file.type === "image/svg+xml" ? file : new Blob([file], { type: "image/png" }), 500);
       const sw = await swatchesOf(logo);
       const roles = deriveRoles(sw, brand.roles);
-      update({ logo, roles, palette: sw.map((s) => s.hex) });
+      update({ logo, roles, palette: sw.map((s) => s.hex), theme: "brand" });
       setNotes(assess(sw, roles));
       setMsg("");
     } catch {
@@ -85,11 +112,15 @@ export default function BrandPage() {
 
   async function uploadSamples(files: FileList | null) {
     if (!files) return;
-    const added: string[] = [];
     for (const f of [...files].slice(0, 6 - brand.samples.length)) {
-      try { added.push(await saveImage(f)); } catch { setMsg("إحدى الصور لم تُقرأ. ارفع التصاميم كصور PNG أو JPG."); }
+      try {
+        const info = await analyzeFile(f);
+        const id = await saveImage(f);
+        set((s) => ({ ...s, brand: { ...s.brand, samples: [...s.brand.samples, id], sampleInfo: { ...s.brand.sampleInfo, [id]: info } } }));
+      } catch {
+        setMsg("إحدى الصور لم تُقرأ. ارفع المنشورات كصور PNG أو JPG.");
+      }
     }
-    if (added.length) set((s) => ({ ...s, brand: { ...s.brand, samples: [...s.brand.samples, ...added] } }));
   }
 
   const checks = [brand.name, brand.field, brand.tagline, brand.about, brand.audience, brand.tone.length, brand.logo, brand.handle];
@@ -113,6 +144,14 @@ export default function BrandPage() {
         </div>
       </div>
       <div className="meter" role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${done}%` }} /><span>اكتمال الهوية {done}%</span></div>
+
+      <section className="glass pad row between">
+        <div><h2>ألوان المنصة</h2><p className="muted">اختر «هويتنا» لتتلون المنصة كلها بألوانكم وخطوطكم وشعاركم.</p></div>
+        <div className="seg">
+          <button aria-pressed={brand.theme !== "brand"} onClick={() => update({ theme: "house" })}>المدونة</button>
+          <button aria-pressed={brand.theme === "brand"} onClick={() => update({ theme: "brand" })}>هويتنا</button>
+        </div>
+      </section>
 
       <section className="glass pad stack">
         <h2>الشعار والألوان</h2>
@@ -183,17 +222,27 @@ export default function BrandPage() {
 
       <section className="glass pad stack">
         <div>
-          <h2>تصاميمكم السابقة</h2>
-          <p className="muted">ارفع حتى 6 صور من شرائحكم. تظهر في معرض القوالب باسم «قالبكم» وتصير خلفية تكتبون فوقها. يُفضّل خلفية بدون نص.</p>
+          <h2>قوالب من منشوراتكم السابقة</h2>
+          <p className="muted">ارفع حتى 6 منشورات. نحدد الخلفية، ونمسح النص القديم من وسطها، ونبقي ما في الأطراف (الشعار والتذييل)، ثم تكتبون في مكانه. أدق ما يكون مع الخلفيات السادة.</p>
         </div>
-        <div className="row">
-          {brand.samples.map((id) => (
-            <figure key={id} className="sample">
-              {samples[id] && <img src={samples[id].src} alt="تصميم سابق" />}
-              <button className="btn small danger" onClick={() => update({ samples: brand.samples.filter((x) => x !== id) })}>أزله</button>
-            </figure>
-          ))}
-          {brand.samples.length < 6 && <label className="drop-zone small"><span>+ أضف صوراً</span><input type="file" hidden multiple accept="image/*" onChange={(e) => { uploadSamples(e.target.files); e.target.value = ""; }} /></label>}
+        <div className="row" style={{ alignItems: "start" }}>
+          {brand.samples.map((id) => {
+            const info = brand.sampleInfo[id];
+            return (
+              <figure key={id} className="sample">
+                <div className="row">
+                  {samples[id] && <img src={samples[id].src} alt="المنشور الأصلي" />}
+                  <Processed id={id} brand={brand} image={samples[id]} />
+                </div>
+                <figcaption className="muted">{!info ? "خلفية كما هي" : !info.flat ? "خلفية مزدحمة: النص على بطاقة" : info.keep ? "التصميم كما هو" : "مُسح النص القديم"}</figcaption>
+                <div className="row">
+                  {info?.flat && <button className="btn small" onClick={() => update({ sampleInfo: { ...brand.sampleInfo, [id]: { ...info, keep: !info.keep } } })}>{info.keep ? "امسح النص القديم" : "أبقِ التصميم كما هو"}</button>}
+                  <button className="btn small danger" onClick={() => update({ samples: brand.samples.filter((x) => x !== id) })}>أزله</button>
+                </div>
+              </figure>
+            );
+          })}
+          {brand.samples.length < 6 && <label className="drop-zone small"><span>+ ارفع منشورات</span><input type="file" hidden multiple accept="image/*" onChange={(e) => { uploadSamples(e.target.files); e.target.value = ""; }} /></label>}
         </div>
         <p role="status" className="muted">{msg}</p>
         <div className="row"><button className="btn primary" disabled={!brand.name.trim()} onClick={finish}>{welcome ? "احفظ وابدأ" : "تم"}</button></div>

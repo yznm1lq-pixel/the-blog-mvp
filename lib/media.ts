@@ -2,6 +2,11 @@
 
 // الصور تُحفظ في IndexedDB لأن localStorage لا يتسع لها
 import { useEffect, useState } from "react";
+import { supabase } from "./supabase";
+
+// عند العمل في مساحة سحابية تُرفع الصور ليراها بقية الفريق
+let workspace = "";
+export const setMediaWorkspace = (ws: string) => { workspace = ws; };
 
 const open = () =>
   new Promise<IDBDatabase>((res, rej) => {
@@ -19,6 +24,14 @@ async function put(id: string, value: string) {
     t.oncomplete = () => res();
     t.onerror = () => rej(t.error);
   });
+}
+
+export async function mediaData(id: string): Promise<string | undefined> {
+  const local = await get(id);
+  if (local || !workspace) return local;
+  const { data } = await supabase.from("media").select("data").eq("workspace_id", workspace).eq("id", id).maybeSingle();
+  if (data) await put(id, data.data);
+  return data?.data;
 }
 
 async function get(id: string) {
@@ -58,7 +71,12 @@ export async function shrink(file: Blob, max = 1600): Promise<string> {
 
 export async function saveImage(file: Blob): Promise<string> {
   const id = "m" + Math.random().toString(36).slice(2, 10);
-  await put(id, await shrink(file));
+  const data = await shrink(file);
+  await put(id, data);
+  if (workspace) {
+    const { error } = await supabase.from("media").insert({ workspace_id: workspace, id, data });
+    if (error) throw error;
+  }
   return id;
 }
 
@@ -71,7 +89,7 @@ export function useImages(ids: string[]): Images {
   useEffect(() => {
     let live = true;
     for (const id of key.split(",").filter(Boolean)) {
-      get(id)
+      mediaData(id)
         .then((src) => (src ? loadImage(src) : null))
         .then((img) => { if (img && live) setImages((m) => (m[id] ? m : { ...m, [id]: img })); })
         .catch(() => {});

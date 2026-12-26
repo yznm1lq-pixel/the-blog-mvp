@@ -1,4 +1,6 @@
-import type { Brand, Item, Member, Stage, State } from "./types";
+import { AGENTS } from "./agents.ts";
+import { HOUSE } from "./theme.ts";
+import type { AgentKey, Brand, Item, Member, Stage, State } from "./types";
 
 const day = 86_400_000;
 const iso = (offset: number) => new Date(Date.now() + offset * day).toISOString();
@@ -6,19 +8,17 @@ const ymd = (offset: number) => iso(offset).slice(0, 10);
 
 export const defaultBrand = (): Brand => ({
   name: "المدونة", field: "الإعلام وصناعة المحتوى", handle: "@almodawana", website: "", tagline: "من الفكرة إلى النشر",
-  about: "", audience: "", tone: [], avoid: "", logo: "", palette: ["#0f4c6e", "#0f8b8d", "#7fd1cf", "#0b2a3c"],
-  roles: { primary: "#0f4c6e", secondary: "#0f8b8d", accent: "#7fd1cf", ink: "#0b2a3c", bg: "#f7fbfb", soft: "#dcefee" },
-  headFont: "Alexandria", bodyFont: "IBM Plex Sans Arabic", samples: [], configured: false,
+  about: "", audience: "", tone: [], avoid: "", logo: "", palette: [HOUSE.primary, HOUSE.accent, HOUSE.ink],
+  roles: { ...HOUSE }, headFont: "Alexandria", bodyFont: "IBM Plex Sans Arabic", samples: [], sampleInfo: {}, theme: "house", configured: false,
 });
 
+export const agentMembers = (): Member[] =>
+  (Object.keys(AGENTS) as AgentKey[]).map((k) => ({
+    id: `a-${k}`, name: AGENTS[k].name, role: AGENTS[k].title, kind: "agent", agent: k,
+    dept: k === "designer" || k === "publisher" ? "studio" : "editorial", present: true,
+  }));
+
 export function seed(): State {
-  const agents: Member[] = [
-    { id: "a-writer", name: "الكاتب", role: "يبني مسودة أولى من الفكرة", kind: "agent", agent: "writer", dept: "editorial", present: true },
-    { id: "a-editor", name: "المحرر", role: "يراجع البناء والإيقاع", kind: "agent", agent: "editor", dept: "editorial", present: true },
-    { id: "a-proof", name: "المدقق", role: "يصحح الأخطاء الشائعة وعلامات الترقيم", kind: "agent", agent: "proofreader", dept: "editorial", present: true },
-    { id: "a-design", name: "المصمم", role: "يحوّل النص إلى شرائح", kind: "agent", agent: "designer", dept: "studio", present: true },
-    { id: "a-publish", name: "الناشر", role: "يجهّز نص المنشور ويعتمد النشر", kind: "agent", agent: "publisher", dept: "studio", present: true },
-  ];
   const humans: Member[] = [
     { id: "me", name: "أنت", role: "مدير المحتوى", kind: "human", dept: "admin", present: true },
     { id: "h-sara", name: "سارة", role: "كاتبة", kind: "human", dept: "editorial", present: true },
@@ -48,7 +48,7 @@ export function seed(): State {
   return {
     plan: "team",
     brand: defaultBrand(),
-    members: [...humans, ...agents],
+    members: [...humans, ...agentMembers()],
     items: [
       item(1, "كيف تبني تقويم محتوى يصمد", "idea", "h-sara", null, { notes: "أمثلة من ثلاث جهات" }),
       item(2, "مقابلة مع رائد أعمال محلي", "research", "h-sara", 9),

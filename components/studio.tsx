@@ -6,7 +6,7 @@ import { COLOR_ROLES, imageIds, renderSlide, resolve, SIZES, type Design, type E
 import { loadFonts } from "@/lib/fonts";
 import { loadImage, saveImage, useImages } from "@/lib/media";
 import { useStore } from "@/lib/store";
-import { buildDesign, eid, FAMILIES, familyFor } from "@/lib/templates";
+import { buildDesign, eid, FAMILIES } from "@/lib/templates";
 import type { Item } from "@/lib/types";
 
 const MODES: [Mode, string][] = [["light", "فاتح"], ["dark", "داكن"], ["color", "لوني"]];
@@ -14,7 +14,7 @@ type Drag = { id: string; mode: "move" | "resize"; px: number; py: number; start
 
 export function Studio({ item }: { item: Item }) {
   const { brand, updateItem } = useStore();
-  const [design, setDesign] = useState<Design>(() => item.design ?? buildDesign(familyFor(brand.field).id, item.title, item.body, brand));
+  const [design, setDesign] = useState<Design>(() => item.design ?? buildDesign(FAMILIES[0].id, item.title, item.body, brand));
   const [index, setIndex] = useState(0);
   const [sel, setSel] = useState("");
   const [editing, setEditing] = useState(false);
@@ -217,8 +217,8 @@ export function Studio({ item }: { item: Item }) {
   );
 
   const choices = [
-    ...[familyFor(brand.field), ...FAMILIES.filter((f) => f.id !== familyFor(brand.field).id)].map((f) => ({ id: f.id, name: f.name, note: f.field, mode: f.mode })),
-    ...brand.samples.map((s, k) => ({ id: `sample:${s}`, name: `قالبكم ${k + 1}`, note: "من تصاميمكم", mode: "light" as Mode })),
+    ...brand.samples.map((s, k) => ({ id: `sample:${s}`, name: `قالبكم ${k + 1}`, note: "من منشوراتكم", mode: "light" as Mode })),
+    ...FAMILIES.map((f) => ({ id: f.id, name: f.name, note: f.note, mode: f.mode })),
   ];
 
   if (gallery)
@@ -227,7 +227,7 @@ export function Studio({ item }: { item: Item }) {
         <div className="row between">
           <div>
             <h2>اختر قالباً لنشرتك</h2>
-            <p className="muted">كل معاينة بنصك وهويتك. القالب الأول هو المقترح لمجال «{brand.field}». وكل عنصر فيه قابل للتعديل.</p>
+            <p className="muted">كل معاينة بنصك وهويتك، وكل عنصر قابل للتعديل. تبي قالباً من منشوراتكم؟ <Link href="/brand"><u>ارفعها من «هويتنا»</u></Link>.</p>
           </div>
           {item.design && <button className="btn" onClick={() => setGallery(false)}>رجوع للتصميم الحالي</button>}
         </div>

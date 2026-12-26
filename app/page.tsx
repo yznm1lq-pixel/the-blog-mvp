@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { PLANS, STAGES } from "@/lib/types";
+import { Plans } from "@/components/plans";
+import { Support } from "@/components/support";
+import { STAGES } from "@/lib/types";
 
 export default function Landing() {
   return (
@@ -7,7 +9,9 @@ export default function Landing() {
       <nav className="glass row between">
         <span className="brandmark" style={{ padding: 0 }}><span className="drop" />المدونة</span>
         <span className="row">
+          <Link className="btn small" href="/nashrat">النشرات</Link>
           <a className="btn small" href="#plans">الباقات</a>
+          <Link className="btn small" href="/account">دخول</Link>
           <Link className="btn primary small" href="/dashboard">جرّب المنصة</Link>
         </span>
       </nav>
@@ -28,18 +32,10 @@ export default function Landing() {
 
       <section className="stack" id="plans">
         <h2>الباقات</h2>
-        <div className="plans">
-          {PLANS.map((p) => (
-            <article key={p.id} className="glass pad plan">
-              <h3>{p.name}</h3>
-              <div className="price">{p.price}</div>
-              <ul>{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
-              <Link className="btn" href={`/dashboard?plan=${p.id}`}>{p.id === "solo" ? "ابدأ ككاتب مجاناً" : `جرّب باقة ${p.name}`}</Link>
-            </article>
-          ))}
-        </div>
+        <Plans />
         <p className="muted">الأسعار مقترحة للتجربة، والدفع غير مفعّل.</p>
       </section>
+      <Support />
     </main>
   );
 }
