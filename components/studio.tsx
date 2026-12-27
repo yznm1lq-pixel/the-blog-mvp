@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { COLOR_ROLES, imageIds, renderSlide, resolve, SIZES, type Design, type El, type Mode, type Slide } from "@/lib/design";
 import { loadFonts } from "@/lib/fonts";
+import { exportPptx } from "@/lib/pptx";
 import { loadImage, saveImage, useImages } from "@/lib/media";
 import { useStore } from "@/lib/store";
 import { buildDesign, defaultFamily, eid, FAMILIES } from "@/lib/templates";
@@ -168,7 +169,7 @@ export function Studio({ item }: { item: Item }) {
       cv.toBlob((b) => (b ? res(b) : rej(new Error("blob"))), type, 0.92);
     });
 
-  async function exportAll(kind: "pdf" | "zip" | "png") {
+  async function exportAll(kind: "pdf" | "zip" | "png" | "pptx") {
     setStatus("نجهّز الملف…");
     try {
       const save = (b: Blob, name: string) => {
@@ -176,7 +177,8 @@ export function Studio({ item }: { item: Item }) {
         a.href = URL.createObjectURL(b); a.download = name; a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 2000);
       };
-      if (kind === "png") save(await toBlob(slide), `slide-${i + 1}.png`);
+      if (kind === "pptx") await exportPptx(design, brand, images);
+      else if (kind === "png") save(await toBlob(slide), `slide-${i + 1}.png`);
       else if (kind === "zip") {
         const { default: JSZip } = await import("jszip");
         const zip = new JSZip();
@@ -381,6 +383,7 @@ export function Studio({ item }: { item: Item }) {
           <button className="btn small" onClick={() => exportAll("png")}>هذه الشريحة</button>
           <button className="btn small" onClick={() => exportAll("zip")}>كل الصور</button>
           <button className="btn primary" onClick={() => exportAll("pdf")}>نزّل PDF</button>
+          <button className="btn" title="ملف قابل للتعديل: استورده في كانفا" onClick={() => exportAll("pptx")}>لكانفا (PPTX)</button>
         </div>
       </div>
     </div>

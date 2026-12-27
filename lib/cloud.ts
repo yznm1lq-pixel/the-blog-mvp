@@ -11,13 +11,14 @@ export const roleName = (r: Role) => ROLES.find(([k]) => k === r)![1];
 export const canPublish = (r: Role) => r === "manager" || r === "editor";
 
 export type Cloud = { ws: string; wsName: string; uid: string; name: string; role: Role; plan: PlanId };
-export type Row = { user_id: string; name: string; role: Role; last_seen: string };
+export type Row = { user_id: string; name: string; role: Role; last_seen: string; title?: string; unit?: string; bio?: string; photo?: string };
 
 export function toMembers(rows: Row[], uid: string): Member[] {
   const humans: Member[] = rows.map((r) => ({
     id: r.user_id === uid ? "me" : r.user_id,
     name: r.name,
-    role: roleName(r.role),
+    role: r.title || roleName(r.role),
+    bio: r.bio, photo: r.photo, unit: r.unit,
     kind: "human",
     dept: r.role === "manager" ? "admin" : r.role === "designer" ? "studio" : "editorial",
     present: r.user_id === uid || Date.now() - Date.parse(r.last_seen) < 150_000,
@@ -47,7 +48,7 @@ export async function pull(c: Cloud): Promise<{ shared: Shared; version: number 
 }
 
 export async function members(ws: string): Promise<Row[]> {
-  const { data, error } = await supabase.from("members").select("user_id,name,role,last_seen").eq("workspace_id", ws).order("joined_at");
+  const { data, error } = await supabase.from("members").select("user_id,name,role,last_seen,title,unit,bio,photo").eq("workspace_id", ws).order("joined_at");
   if (error) throw error;
   return data as Row[];
 }

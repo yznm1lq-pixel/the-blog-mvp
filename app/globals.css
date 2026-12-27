@@ -308,3 +308,26 @@ dialog::backdrop { background: color-mix(in srgb, var(--ink) 30%, transparent); 
 .uploads { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }
 .uploads .stack { gap: 8px; align-content: start; }
 .drop-zone[aria-busy="true"] { opacity: .6; cursor: progress; }
+
+.avatar { width: 68px; height: 68px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; flex: none; background: var(--soft); border: 2px solid #fff; cursor: pointer; font-size: 13px; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.moods { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.mood { display: grid; gap: 6px; text-align: right; font: inherit; color: inherit; padding: 14px; border-radius: 18px; border: 2px solid var(--line); background: #fff; cursor: pointer; }
+.mood[aria-pressed="true"] { border-color: var(--p); }
+.dots { display: flex; gap: 6px; }
+.dots i { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); }
+.start-preview { width: 240px; max-width: 100%; justify-self: center; border-radius: 14px; border: 1px solid var(--line); }
+fieldset.stack { border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+input[type="checkbox"] { width: auto; }
+
+/* الصفحة الرئيسية */
+.hero .actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.shot { display: block; width: 100%; height: auto; border-radius: 20px; border: 1px solid var(--line); box-shadow: 0 30px 60px -30px rgba(26, 29, 70, .35); }
+.feature { display: grid; grid-template-columns: 2fr 3fr; gap: 32px; align-items: center; }
+.feature ul { padding-inline-start: 18px; line-height: 2; }
+.crew { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0 28px; }
+.crew div { border-top: 2px solid var(--line); padding: 14px 0; }
+.faq details { border-bottom: 1px solid var(--line); padding: 14px 0; }
+.faq summary { cursor: pointer; font-weight: 700; }
+.site-foot { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space-between; border-top: 1px solid var(--line); padding: 20px 0; }
+@media (max-width: 860px) { .feature { grid-template-columns: minmax(0, 1fr); } }

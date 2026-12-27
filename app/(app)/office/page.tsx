@@ -46,15 +46,22 @@ export default function Office() {
           {m ? (
             <>
               <div className="row between">
-                <div><h2>{m.name}</h2><p className="muted">{m.role}، {m.kind === "agent" ? "وكيل" : "من الفريق"}</p></div>
+                <div className="row">
+                  {m.photo && <span className="avatar"><img src={m.photo} alt="" /></span>}
+                  <div><h2>{m.name}</h2><p className="muted">{[m.role, m.unit, m.kind === "agent" ? "وكيل" : ""].filter(Boolean).join("، ")}</p></div>
+                </div>
                 {!cloud && m.id !== "me" && <button className="btn" onClick={() => patch(m.id, { present: !m.present })}>{m.present ? "سجّل انصرافه" : "سجّل حضوره"}</button>}
               </div>
+              {m.bio && <p>{m.bio}</p>}
               <ul className="list">
                 {work.map((i) => <li key={i.id}><Link href={`/write?item=${i.id}`}>{i.title}</Link></li>)}
                 {!work.length && <li className="muted">لا توجد مواد مسندة إليه.</li>}
               </ul>
               <div className="row">
                 {m.kind === "agent" && <Link className="btn primary" href={`/team?agent=${m.agent}`}>اطلب فزعته</Link>}
+                {!cloud && m.kind === "human" && (
+                  <label className="field">المسمى<input maxLength={60} value={m.role} onChange={(e) => patch(m.id, { role: e.target.value })} /></label>
+                )}
                 {!cloud && m.kind === "human" && m.id !== "me" && (
                   <button className="btn small danger" onClick={() => {
                     if (!confirm(`إزالة ${m.name} من الفريق؟ تنتقل مواده إليك.`)) return;

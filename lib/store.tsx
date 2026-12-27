@@ -48,7 +48,7 @@ export function withStage(item: Item, stage: Stage): Item {
   return { ...item, stage, publishedAt, startedAt };
 }
 
-const shared = (s: State): Shared => ({ items: s.items, brand: s.brand, log: s.log });
+const shared = (s: State): Shared => ({ items: s.items, brand: s.brand, log: s.log, ...(s.live ? { live: s.live } : {}) });
 
 function local(): State {
   try {
@@ -157,6 +157,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [state, cloud, sync]);
 
   const set = useCallback((fn: (s: State) => State) => setState((s) => (s ? fn(s) : s)), []);
+
+  // المادة المجدولة تصير «منشور» حين يحين وقتها
+  useEffect(() => {
+    const due = (i: Item) => i.scheduledAt && i.stage === "approved" && Date.parse(i.scheduledAt) <= Date.now();
+    const flip = () => setState((s) => (s?.items.some(due) ? { ...s, items: s.items.map((i) => (due(i) ? { ...i, stage: "published", publishedAt: i.scheduledAt!, scheduledAt: "" } : i)) } : s));
+    flip();
+    const t = setInterval(flip, 30_000);
+    return () => clearInterval(t);
+  }, [!!state]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // تغيير الباقة في المساحة السحابية من صلاحية المدير
   useEffect(() => {

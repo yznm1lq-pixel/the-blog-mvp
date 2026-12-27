@@ -11,7 +11,7 @@ export function Plans({ current, onPick }: { current?: PlanId; onPick?: (id: Pla
           <ul>{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
           {onPick
             ? <button className={`btn${current === p.id ? "" : " primary"}`} disabled={current === p.id} onClick={() => onPick(p.id)}>{current === p.id ? "باقتك الحالية" : `انتقل إلى ${p.name}`}</button>
-            : <Link className="btn" href={`/dashboard?plan=${p.id}`}>{p.id === "solo" ? "ابدأ ككاتب مجاناً" : `جرّب باقة ${p.name}`}</Link>}
+            : <Link className="btn" href={`/start?plan=${p.id}`}>{p.id === "solo" ? "ابدأ ككاتب مجاناً" : `جرّب باقة ${p.name}`}</Link>}
         </article>
       ))}
     </div>

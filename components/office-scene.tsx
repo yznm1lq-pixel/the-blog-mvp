@@ -26,6 +26,13 @@ function Figure({ m, ax, ay, color }: { m: Member; ax: number; ay: number; color
       <path d={`M${ax - 13} ${ay + 22} q0 -26 13 -26 q13 0 13 26 z`} fill={color} />
       <circle cx={ax} cy={ay - 13} r={11} fill="#e9b48f" stroke="#fff" strokeWidth={2} />
       <path d={`M${ax - 11} ${ay - 14} q1 -12 11 -12 q10 0 11 12 q-11 -7 -22 0z`} fill="#2a2247" />
+      {m.photo && (
+        <>
+          <clipPath id={`face-${m.id}`}><circle cx={ax} cy={ay - 14} r={15} /></clipPath>
+          <image href={m.photo} x={ax - 15} y={ay - 29} width={30} height={30} preserveAspectRatio="xMidYMid slice" clipPath={`url(#face-${m.id})`} />
+          <circle cx={ax} cy={ay - 14} r={15} fill="none" stroke="#fff" strokeWidth={2} />
+        </>
+      )}
     </g>
   );
 }

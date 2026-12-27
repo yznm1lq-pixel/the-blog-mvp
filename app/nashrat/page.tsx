@@ -13,7 +13,7 @@ export default function Nashrat() {
   const [space, setSpace] = useState("");
 
   useEffect(() => {
-    supabase.from("publications").select("id,title,author,published_at,workspace_id,space:brand->>name").eq("listed", true).order("published_at", { ascending: false }).limit(60)
+    supabase.from("publications").select("id,title,author,published_at,workspace_id,space:brand->>name").eq("listed", true).lte("published_at", new Date().toISOString()).order("published_at", { ascending: false }).limit(60)
       .then(({ data, error }) => (error ? setFailed(true) : setRows(data as unknown as Row[])));
   }, []);
 

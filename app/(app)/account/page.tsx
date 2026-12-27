@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Profile } from "@/components/profile";
 import { currentUser, members, roleName, ROLES, type Role, type Row } from "@/lib/cloud";
 import { mediaData } from "@/lib/media";
 import { useStore } from "@/lib/store";
@@ -50,8 +51,8 @@ function SignIn() {
 }
 
 function Setup() {
-  const { brand } = useStore();
-  const [person, setPerson] = useState("");
+  const { brand, members: local } = useStore();
+  const [person, setPerson] = useState(() => { const n = local.find((m) => m.id === "me")?.name; return n && n !== "أنت" ? n : ""; });
   const [name, setName] = useState(brand.name);
   const [code, setCode] = useState("");
   const [msg, setMsg] = useState("");
@@ -95,7 +96,7 @@ function Setup() {
 }
 
 function Team() {
-  const { cloud, items, refreshMembers } = useStore();
+  const { cloud, items, refreshMembers, brand } = useStore();
   const [rows, setRows] = useState<Row[]>([]);
   const [code, setCode] = useState("");
   const [subs, setSubs] = useState<string[]>([]);
@@ -126,11 +127,24 @@ function Team() {
         <p className="muted">أنت {roleName(cloud!.role)}. المدير يدير الفريق، والمدير والمحرر ينشران، والكاتب والمصمم يشتغلان على المواد.</p>
         <div className="tablewrap">
           <table style={{ minWidth: 560 }}>
-            <thead><tr><th>العضو</th><th>الدور</th><th>تحت العمل</th><th>منشور</th><th /></tr></thead>
+            <thead><tr><th>العضو</th><th>المسمى{brand.departments?.length ? " والقسم" : ""}</th><th>الصلاحية</th><th>تحت العمل</th><th>منشور</th><th /></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.user_id}>
                   <td>{r.name}</td>
+                  <td>
+                    {manager ? (
+                      <div className="stack">
+                        <input aria-label={`مسمى ${r.name}`} maxLength={60} defaultValue={r.title} onBlur={(e) => e.target.value !== (r.title ?? "") && act(supabase.from("members").update({ title: e.target.value }).eq("workspace_id", cloud!.ws).eq("user_id", r.user_id))} />
+                        {!!brand.departments?.length && (
+                          <select aria-label={`قسم ${r.name}`} value={r.unit ?? ""} onChange={(e) => act(supabase.from("members").update({ unit: e.target.value }).eq("workspace_id", cloud!.ws).eq("user_id", r.user_id))}>
+                            <option value="">بلا قسم</option>
+                            {brand.departments.map((d) => <option key={d}>{d}</option>)}
+                          </select>
+                        )}
+                      </div>
+                    ) : [r.title, r.unit].filter(Boolean).join("، ") || "—"}
+                  </td>
                   <td>
                     {manager ? (
                       <select aria-label={`دور ${r.name}`} value={r.role} onChange={(e) => act(supabase.from("members").update({ role: e.target.value as Role }).eq("workspace_id", cloud!.ws).eq("user_id", r.user_id))}>
@@ -176,6 +190,8 @@ export default function Account() {
   return (
     <>
       <div className="pagehead"><h1>{cloud ? "فريقنا" : "حسابك"}</h1></div>
+      {cloud && <Profile />}
+      {!cloud && signed === false && <Profile />}
       {cloud ? <Team /> : signed === null ? <p className="glass pad">لحظة…</p> : signed ? <Setup /> : <SignIn />}
       {!cloud && signed && <button className="btn" style={{ justifySelf: "start" }} onClick={() => supabase.auth.signOut()}>تسجيل الخروج</button>}
     </>

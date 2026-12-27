@@ -1,6 +1,7 @@
 import type { SampleInfo } from "./analyze";
 import type { Design } from "./design";
 import type { Style } from "./style";
+import type { Live } from "./live";
 export const STAGES = [
   { id: "idea", label: "أفكار", color: "color-mix(in srgb, var(--a2) 80%, var(--p))" },
   { id: "research", label: "قيد البحث", color: "color-mix(in srgb, var(--a2) 55%, var(--p))" },
@@ -26,6 +27,7 @@ export type Item = {
   design?: Design;
   createdAt: string;
   publishedAt: string;
+  scheduledAt?: string; // نشر مجدول في النشرات
 };
 
 export type AgentKey = "ideator" | "researcher" | "writer" | "linguist" | "designer" | "publisher";
@@ -45,6 +47,9 @@ export type Member = {
   agent?: AgentKey;
   dept: Dept;
   present: boolean;
+  bio?: string;
+  photo?: string;
+  unit?: string; // القسم
 };
 
 export type Roles = { primary: string; secondary: string; accent: string; ink: string; bg: string; soft: string };
@@ -69,6 +74,9 @@ export type Brand = {
   styles?: Style[]; // قوالب خاصة من ملفات مرفوعة
   theme: "house" | "brand"; // ألوان واجهة المنصة
   configured: boolean;
+  departments?: string[];
+  manager?: string;
+  designLink?: string; // مجلد أو أداة التصميم الخاصة بالجهة
 };
 
 export type PlanId = "solo" | "team" | "org";
@@ -96,4 +104,5 @@ export type State = {
   brand: Brand;
   plan: PlanId;
   log: Activity[];
+  live?: Live;
 };

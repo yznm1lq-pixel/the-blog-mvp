@@ -11,8 +11,8 @@ import { themeVars } from "@/lib/theme";
 import { PLANS, type PlanId } from "@/lib/types";
 
 const NAV: [string, [string, string][]][] = [
-  ["الشغل", [["/dashboard", "النبض"], ["/board", "المسار"], ["/write", "المحبرة"], ["/slides", "مصمم الشرائح"], ["/nashrat", "النشرات"]]],
-  ["الفريق", [["/team", "الفزعة"], ["/office", "المكتب"]]],
+  ["الشغل", [["/dashboard", "النبض"], ["/live", "مباشر"], ["/board", "المسار"], ["/write", "المحبرة"], ["/slides", "مصمم الشرائح"], ["/nashrat", "النشرات"]]],
+  ["الفريق", [["/team", "الفزعة"], ["/office", "المكتب"], ["/reports", "التقارير"]]],
   ["الحساب", [["/brand", "هويتنا"], ["/plans", "الباقات"], ["/account", "الحساب والفريق"]]],
 ];
 
@@ -25,7 +25,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     const wanted = new URLSearchParams(location.search).get("plan");
     if (!cloud && PLANS.some((p) => p.id === wanted)) set((s) => ({ ...s, plan: wanted as PlanId }));
     // أول دخول: نبدأ بالهوية
-    if (!brand.configured && path !== "/brand" && path !== "/account") router.replace("/brand?welcome=1");
+    if (!brand.configured && !["/start", "/brand", "/account"].includes(path)) router.replace(cloud ? "/brand?welcome=1" : "/start");
   }, [path, brand.configured, cloud, router, set]);
 
   // هوية الحساب تلوّن المنصة كلها
@@ -40,6 +40,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }, [own, brand.roles, brand.headFont, brand.bodyFont]);
 
   const user = cloud?.name ?? members.find((m) => m.id === "me")?.name ?? "زائر";
+
+  // البداية بلا قوائم
+  if (path === "/start") return <main className="landing">{children}<Support user={user} plan={plan} /></main>;
 
   return (
     <div className="shell">

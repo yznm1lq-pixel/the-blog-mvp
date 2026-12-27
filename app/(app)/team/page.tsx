@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Riisha } from "@/components/riisha";
 import { AGENT_COLORS } from "@/components/office-scene";
 import { canPublish } from "@/lib/cloud";
 import { publish } from "@/lib/publish";
@@ -20,6 +21,7 @@ export default function Team() {
   const [result, setResult] = useState<Result | null>(null);
   const [done, setDone] = useState("");
   const [published, setPublished] = useState("");
+  const [when, setWhen] = useState("");
 
   useEffect(() => {
     const a = new URLSearchParams(location.search).get("agent") as AgentKey | null;
@@ -54,7 +56,7 @@ export default function Team() {
     } else {
       const ready = item!.stage === "approved" || item!.stage === "published";
       if (ready) text = caption(item!.title, item!.body, brand.field);
-      notes = [ready ? "«انشرها في النشرات» ينشر فعلاً بصفحة عامة. وللشبكات يفتح محررها والنص جاهز." : "لا أنشر قبل الاعتماد. انقل المادة إلى «معتمد» أولاً."];
+      notes = [ready ? "النشرات: أنشرها أو أجدولها بصفحة عامة. الشبكات: أفتح محررها والنص جاهز، وتضغط أنت «نشر»." : "لا أنشر قبل الاعتماد. انقل المادة إلى «معتمد» أولاً."];
     }
     setDone("");
     setResult({ agent: key, itemId: item?.id ?? "", source: item?.body ?? "", notes, text, list });
@@ -67,15 +69,17 @@ export default function Team() {
     setDone(message);
   }
 
-  async function toNashrat() {
+  async function toNashrat(at?: string) {
     if (!cloud || !item) return;
+    if (at && !(Date.parse(at) > Date.now())) return setDone("اختر وقتاً في المستقبل.");
+    const iso = at ? new Date(at).toISOString() : undefined;
     setDone("ننشر…");
     try {
-      const { id, listed } = await publish(cloud, item, brand);
-      updateItem(item.id, { stage: "published" });
-      note(agent.name, `نشر «${item.title}»`);
+      const { id, listed } = await publish(cloud, item, brand, iso);
+      updateItem(item.id, iso ? { scheduledAt: iso, due: at!.slice(0, 10) } : { stage: "published", scheduledAt: "" });
+      note(agent.name, `${iso ? "جدول" : "نشر"} «${item.title}»`);
       setPublished(`/nashrat/${id}`);
-      setDone(listed ? "نُشرت المادة." : "نُشرت المادة ولها رابط مباشر. تظهر في صفحة النشرات العامة بعد اعتماد مساحتكم.");
+      setDone(iso ? `جُدولت للنشر في ${new Date(iso).toLocaleString("ar-SA-u-ca-gregory", { dateStyle: "medium", timeStyle: "short" })}.` : listed ? "نُشرت المادة." : "نُشرت المادة ولها رابط مباشر. تظهر في صفحة النشرات العامة بعد اعتماد مساحتكم.");
     } catch {
       setDone("تعذّر النشر. تأكد من صلاحيتك وحاول مرة ثانية.");
     }
@@ -111,6 +115,7 @@ export default function Team() {
           )}
           <button className="btn primary" onClick={run} disabled={locked || (needsItem && !item)}>{agent.action}</button>
         </div>
+        {key === "designer" && !locked && item && <Riisha item={item} />}
         {locked && <p className="notice">{agent.name} غير متاح في باقتك الحالية. <Link href="/plans"><u>شوف الباقات</u></Link></p>}
         {done && <p role="status">{done} {published && <Link href={published}><u>افتح الصفحة العامة</u></Link>}</p>}
         {fresh && (
@@ -137,8 +142,14 @@ export default function Team() {
                 {key === "publisher" && fresh.text && (
                   <>
                     {!cloud ? <Link className="btn primary" href="/account">سجّل دخولك لتنشر</Link>
-                      : canPublish(cloud.role) ? <button className="btn primary" onClick={toNashrat}>{item.stage === "published" ? "حدّثها في النشرات" : "انشرها في النشرات"}</button>
+                      : canPublish(cloud.role) ? <button className="btn primary" onClick={() => toNashrat()}>{item.stage === "published" ? "حدّثها في النشرات" : "انشرها في النشرات"}</button>
                       : <span className="muted">النشر للمدير والمحرر.</span>}
+                    {cloud && canPublish(cloud.role) && item.stage === "approved" && (
+                      <span className="row">
+                        <input type="datetime-local" aria-label="موعد النشر المجدول" style={{ width: 220 }} value={when} onChange={(e) => setWhen(e.target.value)} />
+                        <button className="btn" disabled={!when} onClick={() => toNashrat(when)}>جدولها</button>
+                      </span>
+                    )}
                     <a className="btn" target="_blank" rel="noreferrer" href={`https://x.com/intent/post?text=${share}`}>إكس</a>
                     <a className="btn" target="_blank" rel="noreferrer" href={`https://www.linkedin.com/feed/?shareActive=true&text=${share}`}>لينكدإن</a>
                     <a className="btn" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${share}`}>واتساب</a>
