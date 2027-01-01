@@ -14,7 +14,7 @@ const MODES: [Mode, string][] = [["light", "فاتح"], ["dark", "داكن"], ["
 type Drag = { id: string; mode: "move" | "resize"; px: number; py: number; start: El; scale: number };
 
 export type Choice = { id: string; name: string; note: string; mode: Mode };
-type Kit = { choices: Choice[]; build: (family: string, size: Design["size"], mode?: Mode) => Design; title: string; hint: React.ReactNode };
+type Kit = { choices: Choice[]; build: (family: string, size: Design["size"], mode?: Mode) => Design; title: string; hint: React.ReactNode; fillSlot?: (file: File, slot: "fill" | "pop") => Promise<string> };
 type ViewProps = { item: Pick<Item, "id" | "title" | "body" | "design">; brand: Brand; updateItem: (id: string, p: { design: Design }) => void; kit: Kit };
 
 /** محرر النشرة داخل المنصة */
@@ -121,6 +121,22 @@ export function StudioView({ item, brand, updateItem, kit }: ViewProps) {
     if (!file) return;
     try { use(await saveImage(file)); }
     catch { setStatus("تعذّرت قراءة الصورة. جرّب PNG أو JPG."); }
+  }
+
+  async function fill(e: El, file: File) {
+    setStatus(e.slot === "pop" ? "نفرّغ خلفية الصورة…" : "نرفع الصورة…");
+    try {
+      const src = await (kit.fillSlot ? kit.fillSlot(file, e.slot!) : saveImage(file));
+      patchSlide((s) => ({
+        ...s,
+        els: s.els.flatMap((x) => (x.id !== e.id ? [x]
+          : e.slot === "pop" ? [{ ...x, slot: undefined }, { id: eid(), type: "image" as const, mask: "pop" as const, src, x: x.x, y: x.y - 80, w: x.w, h: x.h + 80, fill: x.fill }]
+          : [{ ...x, type: "image" as const, src, slot: undefined, mask: undefined }])),
+      }));
+      setStatus("");
+    } catch {
+      setStatus("تعذّرت معالجة الصورة. جرّب صورة أوضح بصيغة PNG أو JPG.");
+    }
   }
 
   /* السحب وتغيير الحجم */
@@ -302,6 +318,12 @@ export function StudioView({ item, brand, updateItem, kit }: ViewProps) {
                     {on && editing && e.type === "text" && (
                       <textarea autoFocus dir="rtl" value={e.text} style={{ fontSize: `${((e.size ?? 40) / w) * 100}cqw`, lineHeight: e.lh ?? 1.6, textAlign: e.align ?? "right", color: resolve(e.fill, brand, design.mode), fontFamily: e.font === "body" ? brand.bodyFont : brand.headFont, fontWeight: e.weight }}
                         onPointerDown={(ev) => ev.stopPropagation()} onChange={(ev) => patchEl(e.id, { text: ev.target.value }, false)} onBlur={() => setEditing(false)} />
+                    )}
+                    {e.slot && (
+                      <label className="slot" dir="rtl" onPointerDown={(ev) => ev.stopPropagation()}>
+                        + ارفع صورة
+                        <input type="file" hidden accept="image/*" onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ""; if (f) fill(e, f); }} />
+                      </label>
                     )}
                     {on && !editing && <span className="handle" onPointerDown={(ev) => down(ev, e, "resize")} />}
                   </div>

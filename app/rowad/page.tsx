@@ -2,47 +2,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { StudioView } from "@/components/studio";
-import { deriveRoles, extractSwatches } from "@/lib/color";
+import { cutout } from "@/lib/cutout";
 import type { Design } from "@/lib/design";
 import { FONTS } from "@/lib/fonts";
-import { loadImage, mediaData, saveImage } from "@/lib/media";
-import { buildRowad, ROWAD, SAMPLE, TEMPLATES, type Content, type Identity } from "@/lib/rowad";
+import { mediaData, saveImage } from "@/lib/media";
+import { buildRowad, ROLES, ROWAD, SAMPLE, TEMPLATES, type Content, type Identity, type Kind } from "@/lib/rowad";
 import { defaultBrand } from "@/lib/seed";
 
-const KEY = "rowad-media:v1";
+const KEY = "rowad-media:v2";
 type Saved = { identity: Identity; content: Content; design?: Design };
-
-/** هل خلفية الصورة شفافة (مفرغة)؟ نفحص زاويتيها العلويتين */
-async function isCutout(id: string) {
-  const img = await loadImage((await mediaData(id))!);
-  const cv = document.createElement("canvas");
-  cv.width = cv.height = 20;
-  const g = cv.getContext("2d")!;
-  g.drawImage(img, 0, 0, 20, 20);
-  return [0, 19].every((x) => g.getImageData(x, 0, 1, 1).data[3] < 40);
-}
-
-/** يولّد خلفيتين بألوان هوية مرفوعة، بنفس روح خلفيات الأكاديمية */
-async function backgrounds(primary: string, secondary: string) {
-  const make = async (paint: (c: CanvasRenderingContext2D) => void) => {
-    const cv = document.createElement("canvas");
-    cv.width = 1080; cv.height = 1350;
-    paint(cv.getContext("2d")!);
-    return saveImage(await new Promise<Blob>((res) => cv.toBlob((b) => res(b!), "image/jpeg", 0.9)));
-  };
-  const glow = await make((c) => {
-    c.fillStyle = "#ffffff"; c.fillRect(0, 0, 1080, 1350);
-    const g = c.createRadialGradient(1010, 1230, 0, 1010, 1230, 600);
-    g.addColorStop(0, secondary + "66"); g.addColorStop(0.55, secondary + "40"); g.addColorStop(1, secondary + "00");
-    c.fillStyle = g; c.fillRect(0, 0, 1080, 1350);
-  });
-  const grad = await make((c) => {
-    const g = c.createLinearGradient(0, 0, 1080, 1350);
-    g.addColorStop(0, secondary); g.addColorStop(0.35, primary); g.addColorStop(0.75, secondary); g.addColorStop(1, primary);
-    c.fillStyle = g; c.fillRect(0, 0, 1080, 1350);
-  });
-  return { glow, grad, grad2: grad };
-}
 
 export default function RowadMedia() {
   const [state, setState] = useState<Saved | null>(null);
@@ -51,8 +19,8 @@ export default function RowadMedia() {
 
   useEffect(() => {
     try {
-      const s = JSON.parse(localStorage.getItem(KEY) ?? "null") as Saved | null;
-      if (s?.identity?.roles && s.content) return setState(s);
+      const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as Saved | null;
+      if (saved?.identity && saved.content) return setState({ ...saved, identity: { ...ROWAD, ...saved.identity }, content: { ...SAMPLE, ...saved.content } });
     } catch {}
     setState({ identity: ROWAD, content: SAMPLE });
   }, []);
@@ -61,54 +29,88 @@ export default function RowadMedia() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { setStatus("مساحة المتصفح ممتلئة، فلن يُحفظ آخر تعديل."); }
   }, [state]);
 
+  // الشعار الداكن يُرسم عنصراً باسم logo في المحرر، فنحتاج بياناته
+  const logoId = state?.identity.logo;
+  const [logoData, setLogoData] = useState("");
+  useEffect(() => {
+    if (logoId) mediaData(logoId).then((d) => setLogoData(d ?? ""), () => setLogoData(""));
+  }, [logoId]);
+
   const identity = useCallback((p: Partial<Identity>) => setState((s) => s && { ...s, identity: { ...s.identity, ...p } }), []);
   const content = (p: Partial<Content>) => setState((s) => s && { ...s, content: { ...s.content, ...p } });
   const saveDesign = useCallback((_: string, p: { design: Design }) => setState((s) => s && { ...s, design: p.design }), []);
 
   if (!state) return <div className="boot" role="status">لحظة…</div>;
   const { identity: who, content: c, design } = state;
-  const brand = { ...defaultBrand(), name: who.name, handle: who.handle, tagline: who.hashtag, logo: who.logo, roles: who.roles, palette: [who.roles.primary, who.roles.secondary, "#ffffff", who.roles.ink], headFont: who.font, bodyFont: who.font };
+  const brand = { ...defaultBrand(), name: who.name, handle: who.handle, tagline: who.hashtag, logo: logoData, roles: ROLES, palette: [ROLES.primary, ROLES.secondary, "#ffffff", ROLES.ink], headFont: who.font, bodyFont: who.font };
 
-  async function uploadLogo(file?: File) {
+  /** يبدل الهوية أو نوع التصميم ويرجع لمعرض القوالب */
+  function restart(patch: (s: Saved) => Saved) {
+    if (design && !confirm("سيُعاد بناء التصميم وتضيع تعديلاتك عليه. متابعة؟")) return;
+    setState((s) => s && { ...patch(s), design: undefined });
+    setRound((r) => r + 1);
+  }
+
+  async function uploadLogo(key: "logo" | "logoLight", file?: File) {
     if (!file) return;
-    setStatus("نقرأ الهوية…");
     try {
-      const data = await mediaData(await saveImage(file));
-      const img = await loadImage(data!);
-      const cv = document.createElement("canvas");
-      cv.width = 200; cv.height = Math.max(1, Math.round((200 * img.naturalHeight) / img.naturalWidth));
-      const g = cv.getContext("2d")!;
-      g.drawImage(img, 0, 0, cv.width, cv.height);
-      const roles = { ...deriveRoles(extractSwatches(g.getImageData(0, 0, cv.width, cv.height).data), who.roles), bg: "#ffffff" };
-      // صورة صغيرة تُحفظ مع الإعدادات
-      identity({ logo: data!, roles, ...(await backgrounds(roles.primary, roles.secondary)) });
-      setRound((r) => r + 1);
-      setStatus("طبّقنا ألوان الشعار على القوالب. عدّلها إن شئت.");
+      const src = await saveImage(file);
+      restart((s) => ({ ...s, identity: { ...s.identity, [key]: src } }));
+      setStatus("تم رفع الشعار.");
     } catch {
       setStatus("تعذّرت قراءة الشعار. جرّب PNG أو JPG.");
     }
   }
 
-  const field = (label: string, key: keyof Content, wide = false) => (
-    <label className={`field${wide ? " wide" : ""}`}>{label}<input value={String(c[key] ?? "")} onChange={(e) => content({ [key]: e.target.value })} /></label>
+  const person = async (file: File) => saveImage(await cutout(file));
+
+  async function photo(key: "photo" | "cover", file?: File) {
+    if (!file) return;
+    setStatus(key === "photo" ? "نفرّغ خلفية الصورة… أول مرة تأخذ وقتاً أطول." : "نرفع الصورة…");
+    try {
+      content({ [key]: key === "photo" ? await person(file) : await saveImage(file) });
+      setStatus("الصورة جاهزة. إن كان القالب مفتوحاً اضغط «حدّث من المحتوى».");
+    } catch {
+      setStatus("تعذّرت معالجة الصورة. جرّب صورة أوضح بصيغة PNG أو JPG.");
+    }
+  }
+
+  const field = (label: string, key: "title" | "tag" | "presenter" | "closing" | "bio" | "event" | "date" | "time" | "place", wide = false) => (
+    <label className={`field${wide ? " wide" : ""}`}>{label}<input value={c[key]} onChange={(e) => content({ [key]: e.target.value })} /></label>
+  );
+  const picker = (key: "photo" | "cover", label: string, hint: string) => (
+    <div className="drop-slot">
+      <b>{label}</b><span className="muted">{hint}</span>
+      <div className="row">
+        <label className="btn small primary">{c[key] ? "بدّلها" : "ارفع صورة"}<input type="file" hidden accept="image/*" onChange={(e) => { photo(key, e.target.files?.[0]); e.target.value = ""; }} /></label>
+        {c[key] && <button className="btn small" onClick={() => content({ [key]: "" })}>أزلها</button>}
+        {c[key] && <span className="chip">مرفوعة</span>}
+      </div>
+    </div>
+  );
+  const logoPicker = (key: "logo" | "logoLight", label: string, dark: boolean) => (
+    <div className={`drop-slot${dark ? " dark" : ""}`}>
+      <b>{label}</b>
+      <LogoPreview src={who[key]} />
+      <label className="btn small">ارفع<input type="file" hidden accept="image/*" onChange={(e) => { uploadLogo(key, e.target.files?.[0]); e.target.value = ""; }} /></label>
+    </div>
   );
 
   return (
-    <main className="rowad" style={{ "--p": who.roles.primary, "--ink": who.roles.ink, "--a": who.roles.secondary, "--soft": who.roles.soft, "--line": who.roles.soft, "--head": `"${who.font}"`, "--body": `"${who.font}"` } as React.CSSProperties}>
+    <main className="rowad" style={{ "--p": ROLES.primary, "--ink": ROLES.ink, "--a": ROLES.secondary, "--soft": ROLES.soft, "--line": ROLES.soft, "--head": `"${who.font}"`, "--body": `"${who.font}"` } as React.CSSProperties}>
       <header className="row between">
-        <div><h1>رواد ميديا</h1><p className="muted">ارفع الهوية، اكتب المحتوى، واختر القالب.</p></div>
-        {who.logo && <img src={who.logo} alt={who.name} />}
+        <a className="sitename" href="/"><span className="drop" />المدونة</a>
+        <p className="muted">ارفع الهوية، اكتب المحتوى، واختر القالب.</p>
       </header>
 
       <section className="glass pad stack">
-        <h2>الهوية</h2>
-        <div className="row">
-          <label className="btn primary">ارفع شعاراً<input type="file" hidden accept="image/*" onChange={(e) => { uploadLogo(e.target.files?.[0]); e.target.value = ""; }} /></label>
-          <button className="btn" onClick={() => { identity(ROWAD); setRound((r) => r + 1); setStatus("رجعنا لهوية الأكاديمية."); }}>هوية أكاديمية رواد</button>
-          {([["primary", "الأساسي"], ["secondary", "الثاني"], ["ink", "النص"]] as const).map(([k, l]) => (
-            <label key={k} className="color"><input type="color" value={who.roles[k]} onChange={(e) => identity({ roles: { ...who.roles, [k]: e.target.value, ...(k === "secondary" ? { accent: e.target.value } : {}) } })} />{l}</label>
-          ))}
-          <span className="muted" role="status">{status}</span>
+        <div className="row between">
+          <h2>الهوية</h2>
+          <button className="btn small" onClick={() => restart((s) => ({ ...s, identity: ROWAD }))}>هوية أكاديمية رواد</button>
+        </div>
+        <div className="two-slots">
+          {logoPicker("logo", "الشعار الداكن، للخلفيات الفاتحة", false)}
+          {logoPicker("logoLight", "الشعار الفاتح، للخلفيات الداكنة", true)}
         </div>
         <div className="fields">
           <label className="field">اسم الجهة<input value={who.name} onChange={(e) => identity({ name: e.target.value })} /></label>
@@ -119,37 +121,46 @@ export default function RowadMedia() {
       </section>
 
       <section className="glass pad stack">
-        <h2>المحتوى</h2>
+        <div className="row between">
+          <h2>المحتوى</h2>
+          <div className="seg" role="group" aria-label="نوع التصميم">
+            {([["image", "صورة"], ["slides", "شرائح"]] as [Kind, string][]).map(([k, l]) => <button key={k} aria-pressed={c.kind === k} onClick={() => c.kind !== k && restart((s) => ({ ...s, content: { ...s.content, kind: k } }))}>{l}</button>)}
+          </div>
+        </div>
         <div className="fields">
           {field("العنوان", "title", true)}
-          {field("التصنيف (كيف؟ / ورشة عمل)", "tag")}
+          {field("التصنيف", "tag")}
           {field("المقدّم أو الكاتب", "presenter")}
           <label className="field wide">المتن<textarea rows={12} value={c.body} onChange={(e) => content({ body: e.target.value })} /></label>
-          <p className="muted wide">ابدأ عنوان النقطة بـ ## ، والقائمة بـ - ، والاقتباس بـ &gt; .</p>
+          <p className="muted wide">ابدأ عنوان النقطة بـ ## ، والقائمة بـ - ، والاقتباس بـ &gt; . الاقتباس يظهر في الخاتمة.</p>
+          {c.kind === "slides" && field("جملة الخاتمة", "closing", true)}
+        </div>
+        <div className="two-slots">
+          {picker("photo", "صورة المقدّم", "نفرّغ خلفيتها تلقائياً داخل متصفحك.")}
+          {picker("cover", "صورة الغلاف", "تظهر كما هي في إطارات النشرة والمجلة والقصاصات.")}
         </div>
         <details>
-          <summary>تفاصيل الإعلان والصورة</summary>
+          <summary>تفاصيل إعلان الورشة</summary>
           <div className="fields">
-            {field("نبذة المقدّم", "bio", true)}
+            {field("نوع الفعالية", "event")}
+            {field("نبذة المقدّم", "bio")}
             {field("التاريخ", "date")}
             {field("الوقت", "time")}
             {field("المكان", "place")}
-            <div className="row">
-              <label className="btn small">{c.photo ? "بدّل الصورة" : "ارفع صورة"}<input type="file" hidden accept="image/*" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; try { const photo = await saveImage(f); content({ photo, cut: await isCutout(photo) }); } catch { setStatus("تعذّرت قراءة الصورة."); } }} /></label>
-              {c.photo && <button className="btn small" onClick={() => content({ photo: "" })}>أزلها</button>}
-            </div>
           </div>
         </details>
+        <p role="status" className="muted">{status}</p>
       </section>
 
       <StudioView
-        key={round}
+        key={`${round}-${logoData.length}`}
         brand={brand}
         updateItem={saveDesign}
         item={{ id: "rowad", title: c.title, body: c.body, design }}
         kit={{
           choices: TEMPLATES,
           build: (family, size, mode) => buildRowad(family, c, who, size, mode),
+          fillSlot: async (file, slot) => (slot === "pop" ? person(file) : saveImage(file)),
           title: "القوالب",
           hint: "كل معاينة بمحتواك وهويتك. اختر قالباً ثم عدّل أي عنصر فيه. بعد تغيير المحتوى اضغط «حدّث من المحتوى».",
         }}
@@ -157,4 +168,10 @@ export default function RowadMedia() {
       <p className="muted center">عملك محفوظ في هذا المتصفح فقط.</p>
     </main>
   );
+}
+
+function LogoPreview({ src }: { src: string }) {
+  const [data, setData] = useState("");
+  useEffect(() => { mediaData(src).then((d) => setData(d ?? ""), () => setData("")); }, [src]);
+  return data ? <img src={data} alt="" /> : null;
 }

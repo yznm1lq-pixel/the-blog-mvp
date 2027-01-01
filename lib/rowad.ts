@@ -1,22 +1,24 @@
-// قوالب «رواد ميديا»: قالبان من منشورات الأكاديمية، وقالب بشكل النشرة، وثلاثة مستلهمة من ملف الإلهام
+// قوالب «رواد ميديا»: صورة واحدة أو شرائح بغلاف ومحتوى متنوع وخاتمة، بألوان أكاديمية رواد الثابتة
 import type { Design, El, Mode, Slide } from "./design";
 import { SIZES } from "./design.ts";
 import type { Roles } from "./types";
 
-export type Identity = { name: string; handle: string; hashtag: string; font: string; logo: string; roles: Roles; glow: string; grad: string; grad2: string };
-export type Content = { tag: string; title: string; body: string; presenter: string; bio: string; date: string; time: string; place: string; photo: string; cut?: boolean };
+export type Identity = { name: string; handle: string; hashtag: string; font: string; logo: string; logoLight: string };
+export type Kind = "image" | "slides";
+export type Content = { kind: Kind; tag: string; title: string; body: string; closing: string; presenter: string; bio: string; event: string; date: string; time: string; place: string; photo: string; cover: string };
 
-export const ROWAD: Identity = {
-  name: "أكاديمية رُوّاد", handle: "@RowadEdu", hashtag: "#حيث_تتحول_الأفكار_إلى_فرص", font: "Changa", logo: "/rowad/logo.png",
-  roles: { primary: "#087d54", secondary: "#29d290", accent: "#29d290", ink: "#0b111f", bg: "#ffffff", soft: "#e2f8ee" },
-  glow: "/rowad/glow.jpg", grad: "/rowad/grad1.jpg", grad2: "/rowad/grad2.jpg",
-};
+export const ROLES: Roles = { primary: "#087d54", secondary: "#29d290", accent: "#29d290", ink: "#0b111f", bg: "#ffffff", soft: "#e2f8ee" };
+const GLOW = "/rowad/glow.jpg", GRAD = "/rowad/grad1.jpg", GRAD2 = "/rowad/grad2.jpg";
+
+export const ROWAD: Identity = { name: "أكاديمية رُوّاد", handle: "@RowadEdu", hashtag: "#حيث_تتحول_الأفكار_إلى_فرص", font: "Changa", logo: "/rowad/logo.png", logoLight: "/rowad/logo-light.png" };
 
 export const SAMPLE: Content = {
+  kind: "slides",
   tag: "كيف؟",
   title: "كيف تضع سعراً لمنتجك؟",
-  body: "## على أساس التكلفة\nتحسب تكلفة المنتج وتضيف هامش ربح ثابتاً\n\n## على أساس المنافسين\nتقارن بأسعار السوق وتختار موقعك بينها\n\n## على أساس القيمة\nتسعّر حسب ما يوفّره المنتج للعميل\n\n> السعر رسالة عن قيمة ما تقدّمه",
-  presenter: "اسم المقدّم", bio: "المسمى والخبرة في سطرين", date: "السبت 19 سبتمبر", time: "6 – 8 مساءً", place: "عن بُعد", photo: "",
+  body: "## على أساس التكلفة\nتحسب تكلفة المنتج وتضيف هامش ربح ثابتاً\n\n## على أساس المنافسين\nتقارن بأسعار السوق وتختار موقعك بينها\n\n## على أساس القيمة\nتسعّر حسب ما يوفّره المنتج للعميل\n\n## جرّب قبل أن تثبّت\nاختبر سعرين على شريحة صغيرة وقارن النتائج\n\n## راجع سعرك دورياً\nالتكاليف والسوق تتغير، فحدّد موعداً للمراجعة\n\n> السعر رسالة عن قيمة ما تقدّمه",
+  closing: "احفظ المنشور وشاركه مع من يهمه",
+  presenter: "اسم المقدّم", bio: "المسمى والخبرة في سطرين", event: "ورشة عمل", date: "السبت 19 سبتمبر", time: "6 – 8 مساءً", place: "عن بُعد", photo: "", cover: "",
 };
 
 export type Block = { t: "h" | "p" | "li" | "q"; s: string };
@@ -38,168 +40,317 @@ export function sections(body: string): Section[] {
   return out;
 }
 const quoteOf = (c: Content) => blocks(c.body).find((b) => b.t === "q")?.s ?? c.title;
-const chunks = <T,>(list: T[], n: number): T[][] => Array.from({ length: Math.max(1, Math.ceil(list.length / n)) }, (_, i) => list.slice(i * n, i * n + n));
+
+/** يوزع الأقسام على الصفحات: بعدد أقصى، والقسم الطويل يأخذ مساحة أكبر */
+export function paginate(list: Section[], max: number, room = 260): Section[][] {
+  const out: Section[][] = [[]];
+  let used = 0;
+  for (const s of list) {
+    const size = s.h.length + s.lines.join(" ").length;
+    const page = out[out.length - 1];
+    if (page.length && (page.length >= max || used + size > room)) { out.push([s]); used = size; }
+    else { page.push(s); used += size; }
+  }
+  return out;
+}
 
 let n = 0;
 const id = () => `r${Date.now().toString(36)}${(n++).toString(36)}`;
 type O = Partial<El>;
 const rect = (x: number, y: number, w: number, h: number, fill: string, o: O = {}): El => ({ id: id(), type: "rect", x, y, w, h, fill, ...o });
+const oval = (x: number, y: number, w: number, h: number, fill: string, o: O = {}): El => ({ id: id(), type: "ellipse", x, y, w, h, fill, ...o });
 const tri = (x: number, y: number, w: number, h: number, fill: string, o: O = {}): El => ({ id: id(), type: "tri", mask: "play", x, y, w, h, fill, ...o });
 const text = (t: string, x: number, y: number, w: number, h: number, size: number, o: O = {}): El => ({ id: id(), type: "text", text: t, x, y, w, h, size, fill: "fg", weight: 500, font: "body", align: "right", lh: 1.6, ...o });
 const head = (t: string, x: number, y: number, w: number, h: number, size: number, o: O = {}) => text(t, x, y, w, h, size, { font: "head", weight: 800, lh: 1.35, ...o });
 const pic = (src: string, x: number, y: number, w: number, h: number, o: O = {}): El => ({ id: id(), type: "image", src, x, y, w, h, fill: "secondary", ...o });
 const logo = (x: number, y: number, w = 190, h = 110): El => pic("logo", x, y, w, h, { contain: true, fill: "fg" });
+/** الشعار الفاتح للخلفيات الداكنة */
+const light = (b: Identity, x: number, y: number, w = 200, h = 120): El => pic(b.logoLight, x, y, w, h, { contain: true, fill: "#ffffff" });
+const white = { fill: "#ffffff" };
+
+/** مكان صورة: يعرض الصورة إن وُجدت، وإلا إطاراً يُرفع فيه من المحرر */
+function frame(src: string, x: number, y: number, w: number, h: number, o: O = {}): El[] {
+  if (src) return [pic(src, x, y, w, h, o)];
+  const s = Math.min(w, h) * 0.3;
+  return [rect(x, y, w, h, "soft", { ...o, slot: "fill" }), tri(x + (w - s) / 2, y + h * 0.2, s, s * 1.1, "secondary", { opacity: 0.7, rot: o.rot })];
+}
+
+/** يعكس الصفحة أفقياً: مرة يمين ومرة يسار */
+const mirror = (els: El[]): El[] => els.map((e) => ({ ...e, x: 1080 - e.x - e.w, rot: e.type === "tri" && e.mask !== "up" ? 180 - (e.rot ?? 0) : -(e.rot ?? 0) }));
+
 const lines = (s: string, size: number, w: number) => Math.max(1, Math.ceil((s.length * size * 0.5) / w));
+const joined = (s: Section) => s.lines.join("\n");
 
 type Page = { els: El[]; bg?: string; bgImage?: string };
 type Make = (c: Content, b: Identity) => Page[];
 
-const footer = (b: Identity): El[] => [
-  text(b.hashtag, 560, 1262, 420, 44, 24, { fill: "primary", weight: 700 }),
-  text(b.handle, 100, 1262, 360, 44, 24, { fill: "primary", weight: 700, align: "left" }),
+const footer = (b: Identity, fill = "primary"): El[] => [
+  text(b.hashtag, 560, 1262, 420, 44, 24, { fill, weight: 700 }),
+  text(b.handle, 100, 1262, 360, 44, 24, { fill, weight: 700, align: "left" }),
 ];
-const pill = (t: string, right: number, y: number, size = 30): El[] => {
-  const w = Math.min(700, Math.max(160, Math.round(t.length * size * 0.55) + 70));
-  return t ? [rect(right - w, y, w, size * 1.9, "secondary", { radius: size }), text(t, right - w + 16, y + size * 0.2, w - 32, size * 1.6, size, { align: "center", weight: 700, fill: "#0b111f" })] : [];
+const pill = (t: string, right: number, y: number, size = 30, bg = "secondary", fg = "#0b111f"): El[] => {
+  const w = Math.min(760, Math.max(160, Math.round(t.length * size * 0.55) + 70));
+  return t ? [rect(right - w, y, w, size * 1.9, bg, { radius: size }), text(t, right - w + 16, y + size * 0.2, w - 32, size * 1.6, size, { align: "center", weight: 700, fill: fg })] : [];
 };
 
-/* ١. إعلان ورشة: من منشور الأكاديمية */
-const workshop: Make = (c, b) => {
+/* ───── إعلان الورشة ───── */
+function announcement(c: Content, b: Identity): Page {
   const topics = sections(c.body).map((s) => s.h || s.lines[0]).filter(Boolean).slice(0, 5);
-  return [{ bgImage: b.glow, els: [
+  return { bgImage: GLOW, els: [
     logo(70, 60),
-    ...pill(c.tag, 990, 190),
+    ...pill(c.event, 990, 190),
     head(c.title, 100, 270, 890, 190, 62, { fill: "primary" }),
-    head(c.presenter, 460, 485, 530, 70, 42, { fill: "fg" }),
-    text(c.bio, 460, 560, 530, 90, 25, { lh: 1.7 }),
-    tri(40, 520, 540, 580, "secondary"),
-    // الصورة المفرغة تجلس فوق المثلث كما في منشوراتكم، والعادية داخل دائرة
-    ...(c.photo ? [c.cut ? pic(c.photo, 40, 520, 500, 620) : pic(c.photo, 70, 600, 430, 430, { radius: 215 })] : []),
-    ...(topics.length ? [text("المواضيع:", 600, 680, 390, 48, 28, { weight: 700 }), text(topics.map((t) => `• ${t}`).join("\n"), 600, 735, 390, 270, 26, { lh: 1.9 })] : []),
+    head(c.presenter, 600, 485, 390, 70, 42),
+    text(c.bio, 600, 560, 390, 100, 25, { lh: 1.7 }),
+    tri(40, 600, 540, 560, "secondary", c.photo ? {} : { slot: "pop" }),
+    ...(c.photo ? [pic(c.photo, 40, 520, 540, 640, { mask: "pop" })] : []),
+    ...(topics.length ? [text("المواضيع:", 600, 690, 390, 48, 28, { weight: 700 }), text(topics.map((t) => `• ${t}`).join("\n"), 600, 745, 390, 270, 26, { lh: 1.9 })] : []),
     text([c.date && `📅 ${c.date}`, c.time && `🕕 ${c.time}`, c.place && `📍 ${c.place}`].filter(Boolean).join("\n"), 600, 1060, 390, 140, 27, { fill: "primary", lh: 1.65 }),
     ...footer(b),
+  ] };
+}
+const workshop: Make = (c, b) => {
+  const first = announcement(c, b);
+  if (c.kind === "image") return [first];
+  const pages = paginate(sections(c.body), 2).map((group, i) => {
+    const els: El[] = [logo(70, 60), ...pill(c.event, 990, 110), tri(-110, 960, 340, 380, "secondary", { opacity: 0.3 })];
+    group.forEach((s, k) => {
+      const y = 290 + k * 450;
+      els.push(oval(880, y, 110, 110, "secondary"), head(String(i * 2 + k + 1), 880, y + 18, 110, 72, 44, { align: "center", fill: "#0b111f" }),
+        head(s.h || c.title, 140, y + 14, 710, 130, 44, { fill: "primary" }), text(joined(s), 140, y + 160, 850, 230, 34, { lh: 1.8 }));
+    });
+    return { bgImage: GLOW, els: [...(i % 2 ? mirror(els) : els), ...footer(b)] };
+  });
+  return [first, ...pages, { bgImage: GRAD, els: [
+    light(b, 440, 120), head("مقعدك ينتظرك", 100, 400, 880, 150, 88, { align: "center", ...white }),
+    head(c.title, 140, 580, 800, 200, 46, { align: "center", ...white }),
+    rect(190, 830, 700, 250, "#ffffff", { radius: 40 }),
+    text([c.date, c.time, c.place].filter(Boolean).join("\n"), 220, 870, 640, 180, 36, { align: "center", fill: "#087d54", weight: 700, lh: 1.6 }),
+    ...footer(b, "#ffffff"),
   ] }];
 };
 
-/* ٢. نقاط «كيف؟»: ثلاثة عناوين في كل شريحة */
-const points: Make = (c, b) => chunks(sections(c.body), 3).map((group, page) => {
-  const els: El[] = [logo(70, 60), ...pill(c.tag, 990, 190), head(c.title, 100, 270, 890, 110, 60, { fill: "primary" })];
-  group.forEach((s, k) => {
-    const y = 430 + k * 265;
-    if (s.h) els.push(...pill(s.h, 940, y));
-    els.push(text(s.lines.join("\n"), 340, y + (s.h ? 75 : 0), 580, 170, 32, { weight: 700, lh: 1.6 }));
+/* ───── كيف؟ ───── */
+const points: Make = (c, b) => {
+  const pages = paginate(sections(c.body), 3);
+  const list = (group: Section[], from: number): El[] => group.flatMap((s, k) => {
+    const y = from + k * 265;
+    return [...(s.h ? pill(s.h, 940, y) : []), text(joined(s), 300, y + (s.h ? 75 : 0), 620, 170, 32, { weight: 700 })];
   });
-  if (page) els.splice(1, 2);
-  return { bgImage: b.glow, els: [...els, ...footer(b)] };
-});
+  const opening = (group: Section[]): El[] => [logo(70, 60), ...pill(c.tag, 990, 190), head(c.title, 100, 270, 890, 130, 60, { fill: "primary" }), ...list(group, 430)];
+  if (c.kind === "image") return [{ bgImage: GLOW, els: [...opening(pages[0]), ...footer(b)] }];
 
-/* ٣. بشكل النشرة في الموقع: ترويسة، خط، متن، وتذييل داكن */
-const newsletter: Make = (c, b) => {
-  const pages: El[][] = [];
-  let els: El[] = [], y = 0;
-  const open = () => {
-    els = [rect(0, 0, 1080, 170, "soft"), rect(0, 170, 1080, 9, "primary"), logo(820, 30, 200, 110),
-      text([c.presenter, c.date].filter(Boolean).join("، "), 60, 62, 560, 50, 26, { align: "left" }),
-      rect(0, 1240, 1080, 110, "fg"), text(`اشترك في نشرة ${b.name}`, 480, 1272, 540, 50, 28, { fill: "bg", weight: 700 }), text(b.handle, 60, 1272, 380, 50, 28, { fill: "bg", align: "left" })];
-    pages.push(els);
-    y = 225;
-  };
-  open();
-  const titleH = lines(c.title, 54, 960) * 80;
-  els.push(head(c.title, 60, y, 960, titleH, 54));
-  y += titleH + 30;
-  for (const bl of blocks(c.body)) {
-    const size = bl.t === "h" ? 40 : bl.t === "q" ? 36 : 32;
-    const w = bl.t === "p" || bl.t === "h" ? 960 : 915;
-    const height = Math.round(lines(bl.s, size, w) * size * 1.8);
-    if (y + height > 1210) open();
-    if (bl.t === "h") els.push(head(bl.s, 60, y, w, height, size, { fill: "primary", lh: 1.7, weight: 700 }));
-    else if (bl.t === "q") els.push(rect(1010, y, 10, height, "accent"), text(bl.s, 60, y, w, height, size, { weight: 700, lh: 1.8 }));
-    else if (bl.t === "li") els.push(rect(996, y + 22, 13, 13, "primary", { radius: 7 }), text(bl.s, 60, y, w, height, size, { lh: 1.8 }));
-    else els.push(text(bl.s, 60, y, w, height, size, { lh: 1.8 }));
-    y += height + 18;
-  }
-  return pages.map((e) => ({ bg: "#ffffff", els: e }));
+  const cover: Page = { bgImage: GLOW, els: [
+    logo(70, 60), ...pill(c.tag, 990, 300, 46), head(c.title, 100, 430, 890, 420, 106, { fill: "primary" }),
+    rect(790, 880, 200, 12, "secondary", { radius: 6 }), tri(80, 900, 240, 270, "secondary"), tri(250, 1040, 130, 145, "primary", { opacity: 0.85 }),
+    text(c.presenter, 480, 930, 510, 60, 34, { weight: 700 }), ...footer(b),
+  ] };
+  const variants: ((g: Section[], from: number) => El[])[] = [
+    // حبّات العناوين
+    (g) => [logo(70, 60), ...pill(c.title, 990, 100, 26), ...list(g, 300)],
+    // بطاقات مرقمة
+    (g, from) => [logo(820, 60), ...g.flatMap((s, k) => {
+      const y = 250 + k * 320;
+      return [rect(90, y, 900, 290, "soft", { radius: 36, opacity: 0.85 }), oval(860, y + 30, 96, 96, "primary"), head(String(from + k + 1), 860, y + 46, 96, 62, 40, { align: "center", ...white }),
+        head(s.h || c.tag, 130, y + 44, 700, 70, 40, { fill: "primary" }), text(joined(s), 130, y + 135, 810, 130, 31, { lh: 1.7 })];
+    })],
+    // مثلث وخط جانبي
+    (g) => [logo(70, 60), tri(-80, 520, 300, 340, "secondary", { opacity: 0.35 }), rect(985, 250, 10, 880, "secondary", { radius: 5 }), ...g.flatMap((s, k) => {
+      const y = 260 + k * 310;
+      return [oval(971, y + 18, 38, 38, "primary"), head(s.h || c.tag, 260, y, 680, 75, 42, { fill: "primary" }), text(joined(s), 260, y + 90, 680, 180, 33, { lh: 1.75 })];
+    })],
+  ];
+  let count = 0;
+  const content = pages.map((group, i) => {
+    const els = variants[i % 3](group, count);
+    count += group.length;
+    return { bgImage: GLOW, els: [...els, ...footer(b)] };
+  });
+  return [cover, ...content, { bgImage: GLOW, els: [
+    logo(445, 90), tri(470, 300, 140, 160, "secondary", { mask: "up" }),
+    head(quoteOf(c), 130, 520, 820, 300, 66, { align: "center", fill: "primary", lh: 1.5 }),
+    ...pill(c.closing, 900, 900, 32), text(`تابعونا ${b.handle}`, 140, 1010, 800, 60, 34, { align: "center", weight: 700 }), ...footer(b),
+  ] }];
 };
 
-/* ٤. غلاف على الخلفية المتدرجة */
-const cover: Make = (c, b) => [{ bgImage: b.grad2, bg: "primary", els: [
-  rect(770, 60, 240, 140, "#ffffff", { radius: 30 }), logo(795, 72, 190, 116),
-  tri(-90, 830, 420, 480, "#ffffff", { opacity: 0.14 }), tri(150, 1080, 180, 200, "#ffffff", { opacity: 0.22 }),
-  ...(c.tag ? [text(c.tag, 100, 380, 880, 60, 36, { fill: "#ffffff", weight: 700 })] : []),
-  head(c.title, 100, 460, 880, 420, 104, { fill: "#ffffff" }),
-  text([c.date, c.time, c.place].filter(Boolean).join("، "), 400, 1130, 580, 60, 30, { fill: "#ffffff" }),
-  text(b.hashtag, 400, 1230, 580, 50, 26, { fill: "#ffffff" }),
-] }];
-
-/* ٥. اقتباس */
-const quote: Make = (c, b) => [{ bgImage: b.glow, els: [
-  logo(445, 80), tri(470, 290, 140, 160, "secondary", { mask: "up" }),
-  head(quoteOf(c), 130, 500, 820, 440, 72, { align: "center", fill: "primary", lh: 1.55 }),
-  text(c.presenter, 130, 990, 820, 60, 32, { align: "center" }), ...footer(b),
-] }];
-
-/* ٦. صحيفة: ترويسة مؤطرة وعنوان كبير وعمودان */
-const paper: Make = (c, b) => chunks(sections(c.body), 4).map((group, page) => {
-  const ink = "#26261f", bg = "#f2efe7";
-  const els: El[] = [
-    rect(60, 60, 960, 3, ink), rect(60, 172, 960, 8, ink), rect(330, 75, 2, 82, ink), rect(748, 75, 2, 82, ink),
-    text(c.date, 768, 92, 252, 50, 28, { fill: ink, align: "center" }), head(b.name, 350, 88, 380, 62, 34, { align: "center", fill: ink }), text(c.tag, 60, 92, 250, 50, 28, { fill: ink, align: "center" }),
-    head(c.title, 60, 220, 960, 280, 96, { align: "center", fill: page ? ink : "primary" }),
-    rect(60, 530, 960, 12, ink), rect(539, 580, 2, 590, ink, { opacity: 0.35 }),
-  ];
-  group.forEach((s, k) => {
-    const x = k % 2 ? 60 : 570, y = 580 + Math.floor(k / 2) * 300;
-    els.push(rect(x + 100, y, 350, 62, ink), head(s.h || c.tag, x + 112, y + 8, 326, 48, 28, { fill: bg, align: "center" }), text(s.lines.join("\n"), x, y + 84, 450, 190, 30, { fill: ink, lh: 1.75 }));
+/* ───── غلاف متدرج ───── */
+const gradient: Make = (c, b) => {
+  const cover: Page = { bgImage: GRAD2, bg: "primary", els: [
+    light(b, 780, 70),
+    tri(-90, 830, 420, 480, "#ffffff", { opacity: 0.14 }), tri(150, 1080, 180, 200, "#ffffff", { opacity: 0.22 }),
+    ...(c.tag ? [text(c.tag, 100, 380, 880, 60, 36, { ...white, weight: 700 })] : []),
+    head(c.title, 100, 460, 880, 420, 104, white),
+    text(c.presenter, 400, 1130, 580, 60, 30, white), text(b.hashtag, 400, 1230, 580, 50, 26, white),
+  ] };
+  if (c.kind === "image") return [cover];
+  const pages = paginate(sections(c.body), 2).map((group, i): Page => {
+    const v = i % 3;
+    if (v === 0) {
+      // بطاقة بيضاء فوق التدرج
+      return { bgImage: GRAD, els: [light(b, 820, 50, 180, 105), rect(70, 200, 940, 990, "#ffffff", { radius: 48 }),
+        ...group.flatMap((s, k) => { const y = 260 + k * 470; return [head(s.h || c.title, 130, y, 820, 130, 48, { fill: "primary" }), rect(850, y + 142, 100, 8, "secondary"), text(joined(s), 130, y + 180, 820, 250, 36, { lh: 1.85 })]; }),
+        ...footer(b, "#ffffff")] };
+    }
+    if (v === 1) {
+      // شريط متدرج جانبي ومحتوى على الأبيض
+      const els: El[] = [pic(GRAD2, 720, 0, 360, 1350), light(b, 800, 60), head(String(i + 1).padStart(2, "0"), 760, 1060, 280, 160, 130, { align: "center", ...white }),
+        ...group.flatMap((s, k) => { const y = 200 + k * 500; return [head(s.h || c.title, 80, y, 580, 170, 48, { fill: "primary" }), text(joined(s), 80, y + 190, 580, 270, 34, { lh: 1.85 })]; })];
+      return { bg: "#ffffff", els };
+    }
+    // متدرج كامل ونص أبيض
+    return { bgImage: GRAD, els: [light(b, 80, 60), tri(760, 960, 420, 470, "#ffffff", { opacity: 0.13, rot: 180 }),
+      ...group.flatMap((s, k) => { const y = 280 + k * 420; return [head(s.h || c.title, 120, y, 840, 130, 54, white), rect(860, y + 140, 100, 8, "#ffffff"), text(joined(s), 120, y + 175, 840, 200, 36, { ...white, lh: 1.85 })]; }),
+      ...footer(b, "#ffffff")] };
   });
-  els.push(rect(60, 1215, 960, 3, ink), text(b.hashtag, 560, 1240, 460, 46, 24, { fill: ink }), text(b.handle, 60, 1240, 360, 46, 24, { fill: ink, align: "left" }));
-  return { bg, els };
-});
+  return [cover, ...pages, { bgImage: GRAD2, els: [
+    light(b, 415, 130, 250, 150), head(quoteOf(c), 120, 440, 840, 340, 76, { align: "center", ...white }),
+    rect(240, 880, 600, 110, "#ffffff", { radius: 55 }), text(c.closing, 270, 908, 540, 60, 30, { align: "center", fill: "#087d54", weight: 700 }),
+    text(b.handle, 240, 1040, 600, 60, 34, { align: "center", ...white }), text(b.hashtag, 240, 1230, 600, 50, 26, { align: "center", ...white }),
+  ] }];
+};
 
-/* ٧. مجلة: صورة داخل إطار، عنوان جانبي، وأعمدة */
-const magazine: Make = (c, b) => chunks(sections(c.body), 2).map((group, page) => {
-  const els: El[] = page
-    ? [head(c.title, 90, 90, 900, 130, 56), rect(90, 250, 900, 8, "secondary")]
-    : [rect(56, 56, 470, 650, "secondary"), rect(76, 76, 430, 610, "#ffffff"), c.photo ? pic(c.photo, 92, 92, 398, 578) : rect(92, 92, 398, 578, "soft"), ...(c.photo ? [] : [tri(190, 290, 220, 250, "secondary")]),
-      text(c.tag, 580, 110, 410, 50, 30, { fill: "primary", weight: 700 }), head(c.title, 570, 180, 420, 420, 72), rect(900, 640, 90, 10, "secondary")];
-  group.forEach((s, k) => {
-    const x = k ? 90 : 560, y = page ? 320 : 770;
-    els.push(head(s.h || c.tag, x, y, 430, 120, 36, { fill: "primary" }), text(s.lines.join("\n"), x, y + 135, 430, page ? 700 : 300, 30, { lh: 1.85 }));
-  });
-  els.push(rect(90, 1210, 900, 2, "fg", { opacity: 0.25 }), logo(870, 1230, 120, 80), text(b.handle, 90, 1250, 360, 46, 24, { align: "left" }));
-  return { bg: "#ffffff", els };
-});
+/* ───── النشرة: بشكل النشرة في الموقع ───── */
+const newsletter: Make = (c, b) => {
+  const bar = (): El[] => [rect(0, 1240, 1080, 110, "fg"), text(`اشترك في نشرة ${b.name}`, 480, 1272, 540, 50, 28, { fill: "bg", weight: 700 }), text(b.handle, 60, 1272, 380, 50, 28, { fill: "bg", align: "left" })];
+  const header = (): El[] => [rect(0, 0, 1080, 170, "soft"), rect(0, 170, 1080, 9, "primary"), logo(820, 30, 200, 110), text([c.presenter, c.date].filter(Boolean).join("، "), 60, 62, 560, 50, 26, { align: "left" })];
 
-/* ٨. قصاصات: صورة مائلة وشريط لاصق وبطاقات */
-const scrap: Make = (c, b) => chunks(sections(c.body), 3).map((group, page) => {
-  const ink = "#1d241f";
-  const els: El[] = [
-    rect(70, 80, 940, 250, "#ffffff", { rot: -1.5 }), rect(440, 52, 200, 58, "secondary", { opacity: 0.55, rot: 3 }),
-    head(c.title, 110, 130, 860, 180, 66, { align: "center", fill: ink, rot: -1.5 }),
-  ];
-  if (!page) {
-    els.push(rect(80, 400, 420, 500, "#ffffff", { rot: -4 }));
-    els.push(c.photo ? pic(c.photo, 104, 424, 372, 410, { rot: -4 }) : rect(104, 424, 372, 410, "primary", { rot: -4 }));
-    if (!c.photo) els.push(tri(200, 530, 200, 220, "secondary", { rot: -4 }));
-    els.push(rect(200, 385, 170, 50, "secondary", { opacity: 0.55, rot: -8 }), logo(150, 960, 260, 160));
+  const pages: El[][] = [];
+  let els: El[] = [], y = 0, heads = 0;
+  const open = () => {
+    const i = pages.length;
+    // ترويسة كاملة في الأولى، وشريط جانبي يتبدل مكانه فيما بعدها
+    els = i === 0 ? [...header(), ...bar()]
+      : [i % 2 ? rect(1040, 0, 40, 1240, "primary") : rect(0, 0, 40, 1240, "secondary"), logo(i % 2 ? 80 : 800, 40, 180, 100),
+        text(c.title, i % 2 ? 420 : 100, 66, 560, 50, 26, { align: i % 2 ? "right" : "left", fill: "primary", weight: 700 }), rect(80, 160, 920, 3, "primary", { opacity: 0.3 }), ...bar()];
+    pages.push(els);
+    y = i === 0 ? 225 : 200;
+    heads = 0;
+  };
+  open();
+  if (c.kind === "image" || c.cover === "") {
+    const titleH = lines(c.title, 54, 920) * 80;
+    els.push(head(c.title, 80, y, 920, titleH, 54));
+    y += titleH + 30;
   }
-  group.forEach((s, k) => {
-    const y = 400 + k * 270, x = page ? 140 : 540, w = page ? 800 : 470, rot = k % 2 ? -1.8 : 1.8;
-    els.push(rect(x, y, w, 240, k % 2 ? "soft" : "#ffffff", { rot, radius: 8 }), head(s.h || c.tag, x + 30, y + 22, w - 60, 56, 34, { fill: "primary", rot }), text(s.lines.join("\n"), x + 30, y + 90, w - 60, 130, 28, { fill: ink, rot }));
+  for (const bl of blocks(c.body)) {
+    const size = bl.t === "h" ? 40 : bl.t === "q" ? 36 : 32;
+    const w = bl.t === "p" || bl.t === "h" ? 920 : 875;
+    const height = Math.round(lines(bl.s, size, w) * size * 1.8);
+    // العنوان لا يبقى وحده في ذيل الصفحة
+    // في الشرائح: نقطتان لكل صفحة حتى يتنفس النص ويتبدل التصميم
+    if (y + height + (bl.t === "h" ? 130 : 0) > 1210 || (c.kind === "slides" && bl.t === "h" && heads === 2)) open();
+    if (bl.t === "h") heads++;
+    if (bl.t === "h") els.push(head(bl.s, 80, y, w, height, size, { fill: "primary", lh: 1.7, weight: 700 }));
+    else if (bl.t === "q") els.push(rect(80, y - 10, 920, height + 20, "soft", { radius: 20 }), rect(980, y - 10, 12, height + 20, "accent"), text(bl.s, 110, y, w - 20, height, size, { weight: 700, lh: 1.8 }));
+    else if (bl.t === "li") els.push(rect(976, y + 22, 13, 13, "primary", { radius: 7 }), text(bl.s, 80, y, w, height, size, { lh: 1.8 }));
+    else els.push(text(bl.s, 80, y, w, height, size, { lh: 1.8 }));
+    y += height + 18;
+  }
+  const content = pages.map((e) => ({ bg: "#ffffff", els: e }));
+  if (c.kind === "image") return [content[0]];
+  return [
+    { bg: "#ffffff", els: [...header(), ...frame(c.cover, 80, 230, 920, 520, { radius: 32 }), ...pill(c.tag, 1000, 800), head(c.title, 80, 890, 920, 300, 78, { fill: "primary" }), ...bar()] },
+    ...content,
+    { bg: "#ffffff", els: [...header(), text("في الختام", 80, 330, 920, 60, 34, { align: "center", fill: "primary", weight: 700 }),
+      head(quoteOf(c), 120, 420, 840, 340, 66, { align: "center" }), rect(480, 800, 120, 10, "secondary"),
+      text(c.closing, 140, 850, 800, 110, 34, { align: "center" }), ...pill(`اشترك ${b.handle}`, 760, 1010, 34), ...bar()] },
+  ];
+};
+
+/* ───── مجلة ───── */
+const magazine: Make = (c, b) => {
+  const foot = (): El[] => [rect(90, 1210, 900, 2, "fg", { opacity: 0.25 }), logo(870, 1230, 120, 80), text(b.handle, 90, 1250, 360, 46, 24, { align: "left" })];
+  const single = (): El[] => [
+    rect(56, 56, 470, 650, "secondary"), rect(76, 76, 430, 610, "#ffffff"), ...frame(c.cover, 92, 92, 398, 578),
+    text(c.tag, 580, 110, 410, 50, 30, { fill: "primary", weight: 700 }), head(c.title, 570, 180, 420, 420, 72), rect(900, 640, 90, 10, "secondary"),
+    ...sections(c.body).slice(0, 2).flatMap((s, k) => { const x = k ? 90 : 560; return [head(s.h || c.tag, x, 770, 430, 120, 36, { fill: "primary" }), text(joined(s), x, 905, 430, 280, 30, { lh: 1.85 })]; }),
+    ...foot(),
+  ];
+  if (c.kind === "image") return [{ bg: "#ffffff", els: single() }];
+  const cover: Page = { bg: "#ffffff", els: [
+    ...frame(c.cover, 0, 0, 1080, 900), rect(60, 60, 270, 150, "#ffffff"), logo(85, 75, 220, 120),
+    rect(90, 760, 900, 440, "#ffffff"), rect(90, 760, 900, 14, "primary"),
+    text(c.tag, 140, 810, 800, 55, 32, { fill: "primary", weight: 700 }), head(c.title, 140, 875, 800, 280, 78),
+    text(b.hashtag, 540, 1250, 450, 46, 24, { fill: "primary" }), text(b.handle, 90, 1250, 360, 46, 24, { align: "left" }),
+  ] };
+  const pages = paginate(sections(c.body), 2, 300).map((group, i): Page => {
+    const [a, z] = group, v = i % 3;
+    let els: El[];
+    if (v === 0) {
+      // صورة طويلة على جانب والنص بجانبها
+      els = [...frame(c.cover, 0, 0, 440, 1180), head(a.h || c.title, 500, 120, 490, 190, 54, { fill: "primary" }), rect(890, 330, 100, 10, "secondary"), text(joined(a), 500, 370, 490, 300, 32, { lh: 1.85 }),
+        ...(z ? [head(z.h || c.tag, 500, 720, 490, 100, 38, { fill: "primary" }), text(joined(z), 500, 835, 490, 320, 30, { lh: 1.85 })] : [])];
+    } else if (v === 1) {
+      // رقم كبير وعمودان
+      els = [head(String(i + 1).padStart(2, "0"), 90, 60, 360, 230, 180, { fill: "secondary", align: "left" }), head(c.title, 480, 110, 510, 170, 42), rect(90, 320, 900, 10, "fg"),
+        ...group.flatMap((s, k) => { const x = k ? 90 : 560; return [head(s.h || c.tag, x, 390, 430, 140, 44, { fill: "primary" }), text(joined(s), x, 550, 430, 590, 33, { lh: 1.9 })]; }),
+        rect(539, 400, 2, 740, "fg", { opacity: 0.2 })];
+    } else {
+      // اقتباس في إطار
+      els = [rect(60, 60, 960, 500, "primary"), head(a.h || c.title, 130, 150, 820, 150, 60, { ...white, align: "center" }), text(joined(a), 150, 320, 780, 200, 34, { ...white, align: "center", lh: 1.8 }),
+        ...(z ? [rect(90, 640, 380, 500, "soft"), tri(190, 770, 190, 215, "secondary"), head(z.h || c.tag, 520, 660, 470, 130, 44, { fill: "primary" }), text(joined(z), 520, 820, 470, 320, 32, { lh: 1.85 })] : [tri(440, 720, 230, 260, "secondary")])];
+    }
+    return { bg: "#ffffff", els: [...(i % 2 && v !== 1 ? mirror(els) : els), ...foot()] };
   });
-  els.push(...pill(c.tag, 990, 1225, 28), text(b.handle, 90, 1240, 360, 46, 24, { align: "left", fill: ink }));
-  return { bg: "#ece5d6", els };
-});
+  return [cover, ...pages, { bg: "#ffffff", els: [
+    rect(56, 56, 968, 1238, "secondary"), rect(80, 80, 920, 1190, "#ffffff"), logo(440, 160, 200, 120),
+    head(quoteOf(c), 150, 420, 780, 380, 72, { align: "center", fill: "primary" }), rect(490, 850, 100, 10, "secondary"),
+    text(c.closing, 150, 900, 780, 120, 34, { align: "center" }), text(b.handle, 150, 1060, 780, 60, 34, { align: "center", weight: 700 }), text(b.hashtag, 150, 1170, 780, 50, 26, { align: "center", fill: "primary" }),
+  ] }];
+};
+
+/* ───── قصاصات ───── */
+const PAPER = "#ece5d6", INK = "#1d241f";
+const tape = (x: number, y: number, rot: number, w = 190) => rect(x, y, w, 54, "secondary", { opacity: 0.6, rot });
+/** إطار صورة فورية: ورقة بيضاء بهامش سفلي عريض، ومكان الصورة داخلها، وشريط لاصق */
+const polaroid = (src: string, x: number, y: number, w: number, h: number, rot: number, caption = ""): El[] => [
+  rect(x + 12, y + 18, w, h, "#000000", { rot, opacity: 0.12, radius: 6 }),
+  rect(x, y, w, h, "#ffffff", { rot, radius: 6 }),
+  ...frame(src, x + 28, y + 28, w - 56, h - 130, { rot }),
+  ...(caption ? [text(caption, x + 30, y + h - 82, w - 60, 52, 28, { align: "center", fill: INK, rot, weight: 700 })] : []),
+  tape(x + w / 2 - 95, y - 26, rot - 3),
+];
+const note = (s: Section, fallback: string, x: number, y: number, w: number, h: number, rot: number, bg = "#ffffff"): El[] => [
+  rect(x, y, w, h, bg, { rot, radius: 8 }),
+  head(s.h || fallback, x + 30, y + 22, w - 60, 100, 34, { fill: "primary", rot }),
+  text(joined(s), x + 30, y + 125, w - 60, h - 150, 29, { fill: INK, rot }),
+];
+const scrap: Make = (c, b) => {
+  const title = (y: number, h: number, size: number): El[] => [rect(70, y, 940, h, "#ffffff", { rot: -1.5 }), tape(440, y - 28, 3, 200), head(c.title, 110, y + 40, 860, h - 70, size, { align: "center", fill: INK, rot: -1.5 })];
+  const sign = (): El[] => [...pill(c.tag, 990, 1225, 28), text(b.handle, 90, 1240, 360, 46, 24, { align: "left", fill: INK })];
+  if (c.kind === "image")
+    return [{ bg: PAPER, els: [...title(80, 250, 66), ...polaroid(c.cover, 70, 400, 450, 580, -4, c.presenter),
+      ...sections(c.body).slice(0, 3).flatMap((s, k) => note(s, c.tag, 555, 390 + k * 270, 455, 250, k % 2 ? -1.8 : 1.8, k % 2 ? "soft" : "#ffffff")),
+      logo(160, 1040, 250, 150), ...sign()] }];
+
+  const cover: Page = { bg: PAPER, els: [
+    logo(770, 50, 240, 140), ...pill(c.tag, 380, 90, 34),
+    ...polaroid(c.cover, 190, 260, 700, 720, -3, c.presenter), tri(860, 820, 150, 170, "secondary", { rot: 12 }), oval(70, 300, 110, 110, "primary", { opacity: 0.9 }),
+    ...title(1010, 250, 70).map((e) => e), text(b.handle, 90, 1285, 360, 46, 22, { align: "left", fill: INK }),
+  ] };
+  const pages = paginate(sections(c.body), 2, 240).map((group, i): Page => {
+    const [a, z] = group, v = i % 3;
+    let els: El[];
+    if (v === 0) els = [...polaroid(c.cover, 60, 110, 470, 600, -4), ...note(a, c.tag, 560, 180, 460, 460, 2), ...(z ? note(z, c.tag, 120, 780, 840, 360, -1.5, "soft") : []), tape(760, 150, 8, 150)];
+    else if (v === 1) els = [...group.flatMap((s, k) => note(s, c.tag, k ? 90 : 210, 110 + k * 420, 780, 380, k ? -2 : 2, k ? "soft" : "#ffffff")), ...polaroid("", 360, 900, 360, 320, 3), tape(760, 90, 12), tape(80, 500, -10)];
+    else els = [rect(70, 90, 940, 130, "primary", { rot: 1.5 }), head(c.title, 100, 118, 880, 90, 40, { ...white, align: "center", rot: 1.5 }), ...note(a, c.tag, 90, 300, 520, 440, -2), ...polaroid("", 640, 340, 380, 470, 5), ...(z ? note(z, c.tag, 320, 830, 690, 340, 1.5, "soft") : []), tri(100, 900, 160, 180, "secondary", { rot: -15 })];
+    return { bg: PAPER, els: [...(i % 2 && v !== 2 ? mirror(els) : els), ...sign()] };
+  });
+  return [cover, ...pages, { bg: PAPER, els: [
+    rect(90, 190, 900, 800, "#ffffff", { rot: 2 }), tape(430, 160, -4, 220),
+    head(quoteOf(c), 160, 330, 760, 380, 68, { align: "center", fill: "primary", rot: 2 }), text(c.closing, 170, 760, 740, 130, 34, { align: "center", fill: INK, rot: 2 }),
+    rect(260, 1040, 560, 100, "secondary", { rot: -2, radius: 12 }), text(`تابعونا ${b.handle}`, 280, 1062, 520, 60, 32, { align: "center", fill: INK, weight: 700, rot: -2 }),
+    logo(440, 1180, 200, 110), tri(850, 1030, 140, 160, "primary", { rot: 20 }),
+  ] }];
+};
 
 export const TEMPLATES: { id: string; name: string; note: string; mode: Mode; make: Make }[] = [
-  { id: "workshop", name: "إعلان ورشة", note: "من منشوراتكم", mode: "light", make: workshop },
-  { id: "points", name: "كيف؟", note: "من منشوراتكم", mode: "light", make: points },
+  { id: "workshop", name: "إعلان ورشة", note: "بصورة المقدّم مفرغة", mode: "light", make: workshop },
+  { id: "points", name: "كيف؟", note: "نقاط بتنسيقات متبدلة", mode: "light", make: points },
+  { id: "gradient", name: "غلاف متدرج", note: "من خلفياتكم", mode: "light", make: gradient },
   { id: "newsletter", name: "النشرة", note: "بشكل النشرة في الموقع", mode: "light", make: newsletter },
-  { id: "cover", name: "غلاف متدرج", note: "من خلفياتكم", mode: "light", make: cover },
-  { id: "quote", name: "اقتباس", note: "من خلفياتكم", mode: "light", make: quote },
-  { id: "paper", name: "صحيفة", note: "مستلهم من ملف الإلهام", mode: "light", make: paper },
-  { id: "magazine", name: "مجلة", note: "مستلهم من ملف الإلهام", mode: "light", make: magazine },
-  { id: "scrap", name: "قصاصات", note: "مستلهم من ملف الإلهام", mode: "light", make: scrap },
+  { id: "magazine", name: "مجلة", note: "إخراج صحفي", mode: "light", make: magazine },
+  { id: "scrap", name: "قصاصات", note: "إطارات صور وأوراق", mode: "light", make: scrap },
 ];
 
 export function buildRowad(family: string, c: Content, b: Identity, size: Design["size"] = "portrait", mode: Mode = "light"): Design {

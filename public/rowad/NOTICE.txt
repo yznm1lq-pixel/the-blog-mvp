@@ -1,0 +1,4 @@
+modnet.onnx: MODNet portrait matting (https://github.com/ZHKKKe/MODNet), Apache License 2.0.
+Obtained from the npm package hidu-modnet@1.0.0 (third-party redistribution).
+sha256: 07c308cf0fc7e6e8b2065a12ed7fc07e1de8febb7dc7839d7b7f15dd66584df9
+ort/: ONNX Runtime Web (https://github.com/microsoft/onnxruntime), MIT License.

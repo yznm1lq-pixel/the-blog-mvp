@@ -24,7 +24,9 @@ export type El = {
   src?: string;
   contain?: boolean;
   /** مثلث مستدير: شكله أو قصّ الصورة به */
-  mask?: "play" | "up";
+  mask?: "play" | "up" | "pop";
+  /** مكان صورة: fill تحل محل العنصر، وpop توضع فوقه وتخرج منه */
+  slot?: "fill" | "pop";
 };
 
 export type Slide = { id: string; bg: string; bgImage?: string; els: El[] };
@@ -98,6 +100,17 @@ function triPath(c: CanvasRenderingContext2D, w: number, h: number, dir: "play" 
   c.closePath();
 }
 
+/** قصّ الشخص: مفتوح من الأعلى ليخرج الرأس، وأسفله على حدّ المثلث */
+function popPath(c: CanvasRenderingContext2D, w: number, h: number) {
+  const tip = h * 0.06, r = w * 0.1;
+  c.beginPath();
+  c.moveTo(-w / 2, -h / 2);
+  c.lineTo(w / 2, -h / 2);
+  c.arcTo(w / 2, tip, -w / 2, h / 2, r);
+  c.arcTo(-w / 2, h / 2, -w / 2, -h / 2, r);
+  c.closePath();
+}
+
 export function renderSlide(c: CanvasRenderingContext2D, s: Slide, env: RenderEnv) {
   const { brand, mode, w, h, images } = env;
   c.save();
@@ -119,13 +132,18 @@ export function renderSlide(c: CanvasRenderingContext2D, s: Slide, env: RenderEn
     } else if (e.type === "ellipse") {
       c.beginPath(); c.ellipse(0, 0, e.w / 2, e.h / 2, 0, 0, Math.PI * 2); c.fillStyle = color; c.fill();
     } else if (e.type === "tri") {
-      triPath(c, e.w, e.h, e.mask ?? "play"); c.fillStyle = color; c.fill();
+      triPath(c, e.w, e.h, e.mask === "up" ? "up" : "play"); c.fillStyle = color; c.fill();
     } else if (e.type === "image") {
       const img = e.src ? images[e.src] : undefined;
-      if (e.mask) triPath(c, e.w, e.h, e.mask);
+      if (e.mask === "pop") popPath(c, e.w, e.h);
+      else if (e.mask) triPath(c, e.w, e.h, e.mask);
       else { c.beginPath(); c.roundRect(x, y, e.w, e.h, radius); }
       c.clip();
-      if (img) drawImage(c, img, x, y, e.w, e.h, e.contain);
+      if (img && e.mask === "pop") {
+        // الشخص كامل وقاعدته على قاعدة المثلث
+        const k = Math.min(e.w / img.naturalWidth, e.h / img.naturalHeight);
+        c.drawImage(img, -(img.naturalWidth * k) / 2, e.h / 2 - img.naturalHeight * k, img.naturalWidth * k, img.naturalHeight * k);
+      } else if (img) drawImage(c, img, x, y, e.w, e.h, e.contain);
       else if (e.src !== "logo") {
         c.fillStyle = color; c.globalAlpha *= 0.25; c.fillRect(x, y, e.w, e.h); c.globalAlpha = e.opacity ?? 1;
         c.fillStyle = resolve("fg", brand, mode); c.font = `500 30px "${brand.bodyFont}"`; c.textAlign = "center"; c.textBaseline = "middle"; c.direction = "rtl";
