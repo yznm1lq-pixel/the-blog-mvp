@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { StudioView } from "@/components/studio";
 import { cutout } from "@/lib/cutout";
@@ -75,7 +76,7 @@ export default function RowadMedia() {
     }
   }
 
-  const field = (label: string, key: "title" | "tag" | "presenter" | "closing" | "bio" | "event" | "date" | "time" | "place" | "host" | "hostBio", wide = false) => (
+  const field = (label: string, key: "title" | "tag" | "presenter" | "closing" | "bio" | "event" | "date" | "time" | "place" | "host" | "hostBio" | "program", wide = false) => (
     <label className={`field${wide ? " wide" : ""}`}>{label}<input value={c[key]} onChange={(e) => content({ [key]: e.target.value })} /></label>
   );
   const picker = (key: "photo" | "cover" | "hostPhoto", label: string, hint: string) => (
@@ -100,7 +101,7 @@ export default function RowadMedia() {
     <main className="rowad" style={{ "--p": ROLES.primary, "--ink": ROLES.ink, "--a": ROLES.secondary, "--soft": ROLES.soft, "--line": ROLES.soft, "--head": `"${who.font}"`, "--body": `"${who.font}"` } as React.CSSProperties}>
       <header className="row between">
         <a className="sitename" href="/"><span className="drop" />المدونة</a>
-        <p className="muted">ارفع الهوية، اكتب المحتوى، واختر القالب.</p>
+        <Link className="btn small" href="/rowad/logo">الشعارات النصية</Link>
       </header>
 
       <section className="glass pad stack">
@@ -140,6 +141,18 @@ export default function RowadMedia() {
           {picker("hostPhoto", "صورة المحاور", "للجلسات الحوارية، وتتفرغ تلقائياً.")}
           {picker("cover", "صورة الغلاف", "تظهر كما هي في إطارات النشرة والمجلة والقصاصات.")}
         </div>
+        <details>
+          <summary>رحلة ريادي: محطات الضيف</summary>
+          <div className="fields">
+            {field("اسم البرنامج", "program", true)}
+            <label className="field wide">المحطات<textarea rows={6} value={c.stations} onChange={(e) => content({ stations: e.target.value })} /></label>
+            <p className="muted wide">كل سطر محطة: السنة | العنوان | الوصف</p>
+            <div className="row wide">
+              <Link className="btn small" href="/rowad/logo">صمّم شعاراً نصياً للبرنامج</Link>
+              {c.programLogo && <><span className="chip">شعار البرنامج مضاف</span><button className="btn small" onClick={() => content({ programLogo: "" })}>أزله</button></>}
+            </div>
+          </div>
+        </details>
         <details>
           <summary>تفاصيل الورشة والجلسة الحوارية</summary>
           <div className="fields">

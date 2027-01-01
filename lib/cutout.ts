@@ -20,7 +20,7 @@ function model() {
 const canvas = (w: number, h: number) => Object.assign(document.createElement("canvas"), { width: w, height: h });
 
 /** يقص الفراغ الشفاف حول الشخص حتى يملأ مكانه في التصميم */
-function trim(cv: HTMLCanvasElement) {
+export function trim(cv: HTMLCanvasElement) {
   const { width: w, height: h } = cv;
   const d = cv.getContext("2d")!.getImageData(0, 0, w, h).data;
   let x0 = w, y0 = h, x1 = -1, y1 = -1;

@@ -16,7 +16,7 @@ const open = () =>
     r.onerror = () => rej(r.error);
   });
 
-async function put(id: string, value: string) {
+export async function put(id: string, value: string) {
   const db = await open();
   await new Promise<void>((res, rej) => {
     const t = db.transaction("img", "readwrite");

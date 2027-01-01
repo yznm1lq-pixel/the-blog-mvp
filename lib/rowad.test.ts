@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildRowad, ROWAD, SAMPLE, sections, TEMPLATES } from "./rowad.ts";
+import { buildRowad, ROWAD, SAMPLE, sections, stationsOf, TEMPLATES } from "./rowad.ts";
 
 test("الأقسام تُقرأ من العناوين", () => {
   assert.equal(sections(SAMPLE.body).length, 5);
@@ -23,5 +23,10 @@ test("النصوص داخل الصفحة في المقاسين", () => {
 
 test("المحتوى الطويل يضيف صفحات", () => {
   const body = Array.from({ length: 12 }, (_, i) => `## نقطة ${i + 1}\nشرح للنقطة`).join("\n");
-  for (const t of TEMPLATES) assert.ok(buildRowad(t.id, { ...SAMPLE, body }, ROWAD).slides.length > buildRowad(t.id, SAMPLE, ROWAD).slides.length, t.id);
+  for (const t of TEMPLATES.filter((x) => x.id !== "journey")) assert.ok(buildRowad(t.id, { ...SAMPLE, body }, ROWAD).slides.length > buildRowad(t.id, SAMPLE, ROWAD).slides.length, t.id);
+});
+
+test("محطات الرحلة: صفحة لكل محطة", () => {
+  assert.deepEqual(stationsOf("2020 | البداية | وصف\nمحطة بلا سنة"), [{ year: "2020", title: "البداية", text: "وصف" }, { year: "", title: "محطة بلا سنة", text: "" }]);
+  assert.equal(buildRowad("journey", SAMPLE, ROWAD).slides.length, 7);
 });

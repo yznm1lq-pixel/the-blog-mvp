@@ -5,7 +5,7 @@ import type { Roles } from "./types";
 
 export type Identity = { name: string; handle: string; hashtag: string; font: string; logo: string; logoLight: string };
 export type Kind = "image" | "slides";
-export type Content = { kind: Kind; tag: string; title: string; body: string; closing: string; presenter: string; bio: string; event: string; date: string; time: string; place: string; photo: string; cover: string; host: string; hostBio: string; hostPhoto: string };
+export type Content = { kind: Kind; tag: string; title: string; body: string; closing: string; presenter: string; bio: string; event: string; date: string; time: string; place: string; photo: string; cover: string; host: string; hostBio: string; hostPhoto: string; program: string; programLogo: string; stations: string };
 
 export const ROLES: Roles = { primary: "#087d54", secondary: "#29d290", accent: "#29d290", ink: "#0b111f", bg: "#ffffff", soft: "#e2f8ee" };
 const GLOW = "/rowad/glow.jpg", GRAD = "/rowad/grad1.jpg", GRAD2 = "/rowad/grad2.jpg";
@@ -19,6 +19,7 @@ export const SAMPLE: Content = {
   body: "## على أساس التكلفة\nتحسب تكلفة المنتج وتضيف هامش ربح ثابتاً\n\n## على أساس المنافسين\nتقارن بأسعار السوق وتختار موقعك بينها\n\n## على أساس القيمة\nتسعّر حسب ما يوفّره المنتج للعميل\n\n## جرّب قبل أن تثبّت\nاختبر سعرين على شريحة صغيرة وقارن النتائج\n\n## راجع سعرك دورياً\nالتكاليف والسوق تتغير، فحدّد موعداً للمراجعة\n\n> السعر رسالة عن قيمة ما تقدّمه",
   closing: "احفظ المنشور وشاركه مع من يهمه",
   presenter: "اسم المقدّم", bio: "المسمى والخبرة في سطرين", event: "ورشة عمل", date: "السبت 19 سبتمبر", time: "6 – 8 مساءً", place: "عن بُعد", photo: "", cover: "", host: "اسم المحاور", hostBio: "المسمى والخبرة", hostPhoto: "",
+  program: "رحلة ريادي", programLogo: "", stations: "2018 | الشرارة | كيف بدأت الفكرة\n2019 | أول منتج | أول تجربة مع العملاء\n2021 | التعثّر | الدرس الأصعب في الطريق\n2023 | التوسّع | فريق أكبر وسوق جديد\n2026 | اليوم | ما الذي تغيّر وما القادم",
 };
 
 export type Block = { t: "h" | "p" | "li" | "q"; s: string };
@@ -372,9 +373,94 @@ const scrap: Make = (c, b) => {
   ] }];
 };
 
+/* ───── ترتيبات إضافية للجلسة ───── */
+const when = (c: Content, sep: string) => [c.date && `📅 ${c.date}`, c.time && `🕕 ${c.time}`, c.place && `📍 ${c.place}`].filter(Boolean).join(sep);
+/** شخص بمثلثه: المكان والاتجاه فقط، والنص يوضع حسب الترتيب */
+const person = (photo: string, x: number, y: number, w: number, h: number, toLeft = false): El[] => [
+  tri(x, y, w, h, "secondary", { ...(toLeft ? { rot: 180 } : {}), ...(photo ? {} : { slot: "pop" as const }) }),
+  ...(photo ? [pic(photo, x, y - 70, w, h + 70, { mask: toLeft ? "pop-left" : "pop" })] : []),
+];
+const about = (role: string, name: string, bio: string, x: number, y: number, w: number): El[] => [
+  ...pill(role, x + w, y, 24),
+  head(name, x, y + 60, w, 65, 40),
+  text(bio, x, y + 128, w, 80, 24, { lh: 1.5 }),
+];
+const opener = (c: Content): El[] => [logo(70, 60), ...pill(SESSION, 990, 190), head(c.title, 100, 270, 890, 165, 58, { fill: "primary" })];
+/** الضيف فوق يمين، والمحاور تحت يسار */
+const diagonal = (c: Content, b: Identity): Page => ({ bgImage: GLOW, els: [
+  ...opener(c),
+  ...person(c.photo, 570, 500, 460, 390, true), ...about("الضيف", c.presenter, c.bio, 80, 580, 450),
+  ...person(c.hostPhoto, 50, 900, 400, 320), ...about("المحاور", c.host, c.hostBio, 500, 920, 490),
+  text(when(c, "   "), 470, 1175, 520, 70, 22, { fill: "primary", weight: 700 }),
+  ...footer(b),
+] });
+/** الضيف كبير، والمحاور أصغر بجانبه */
+const focus = (c: Content, b: Identity): Page => ({ bgImage: GLOW, els: [
+  ...opener(c),
+  ...person(c.photo, 40, 560, 540, 600), ...about("الضيف", c.presenter, c.bio, 610, 470, 380),
+  ...person(c.hostPhoto, 760, 800, 230, 240), ...about("المحاور", c.host, c.hostBio, 610, 1050, 380).slice(0, 3),
+  text(when(c, "\n"), 360, 1090, 240, 140, 22, { fill: "primary", weight: 700, lh: 1.7 }),
+  ...footer(b),
+] });
+const sessionWith = (cover: (c: Content, b: Identity) => Page): Make => (c, b) =>
+  c.kind === "image" ? [cover(c, b)] : [cover(c, b), ...agenda(c, b, "محاور الجلسة"), invitation(c, b, [c.presenter, c.host].filter(Boolean).join("  |  "))];
+
+/* ───── رحلة ريادي: محطات من رحلة الضيف ───── */
+export type Station = { year: string; title: string; text: string };
+/** كل سطر محطة: السنة | العنوان | الوصف، والسنة والوصف اختياريان */
+export const stationsOf = (raw: string): Station[] =>
+  raw.split("\n").map((l) => l.split("|").map((p) => p.trim())).filter((p) => p.some(Boolean)).map((p) =>
+    p.length >= 3 ? { year: p[0], title: p[1], text: p.slice(2).join(" ") } : p.length === 2 ? { year: p[0], title: p[1], text: "" } : { year: "", title: p[0], text: "" });
+
+const brandOfProgram = (c: Content, x: number, y: number, w: number, h: number): El[] =>
+  c.programLogo ? [pic(c.programLogo, x, y, w, h, { contain: true })] : [head(c.program, x, y, w, h, Math.round(h * 0.6), { align: "center", fill: "primary" })];
+
+const journey: Make = (c, b) => {
+  const list = stationsOf(c.stations);
+  const shown = list.slice(0, 5);
+  const gap = shown.length > 1 ? Math.min(140, 560 / (shown.length - 1)) : 0;
+  const cover: Page = { bgImage: GLOW, els: [
+    logo(70, 60), ...pill("جلسة حوارية", 990, 90, 26),
+    ...brandOfProgram(c, 90, 190, 900, 170),
+    head(c.title, 90, 375, 900, 70, 36, { align: "center" }),
+    // خط الرحلة على اليمين ومحطاته
+    ...(shown.length > 1 ? [rect(952, 520, 8, gap * (shown.length - 1), "secondary", { radius: 4 })] : []),
+    ...shown.flatMap((s, i) => {
+      const y = 490 + i * gap;
+      return [oval(924, y, 64, 64, i === shown.length - 1 ? "primary" : "secondary"), head(String(i + 1), 924, y + 8, 64, 46, 28, { align: "center", ...(i === shown.length - 1 ? white : { fill: "#0b111f" }) }),
+        head(s.title, 560, y - 4, 340, 50, 30, { fill: "primary" }), text(s.year, 560, y + 46, 340, 38, 22)];
+    }),
+    ...person(c.photo, 40, 570, 470, 520),
+    head(c.presenter, 60, 1105, 450, 55, 34, { align: "center" }),
+    text(c.bio, 60, 1165, 450, 50, 22, { align: "center" }),
+    text(when(c, "\n"), 560, 1135, 430, 120, 22, { fill: "primary", weight: 700, lh: 1.6 }),
+    ...footer(b),
+  ] };
+  if (c.kind === "image") return [cover];
+  const pages = list.map((s, i): Page => {
+    // شريط الرحلة يمتد في كل صفحة، من اليمين إلى اليسار، والمحطة الحالية أكبر
+    const step = list.length > 1 ? 840 / (list.length - 1) : 0;
+    const road: El[] = [rect(0, 1130, 1080, 8, "secondary", { opacity: 0.5 }), rect(960 - i * step, 1130, 120 + i * step, 8, "primary"),
+      ...list.map((_, k) => { const d = k === i ? 56 : 30; return oval(960 - k * step - d / 2, 1134 - d / 2, d, d, k <= i ? "primary" : "secondary"); })];
+    const body: El[] = [
+      head(String(i + 1).padStart(2, "0"), 90, 200, 420, 240, 200, { align: "left", fill: "secondary" }),
+      ...pill(`المحطة ${i + 1}`, 990, 240, 30),
+      ...(s.year ? [head(s.year, 560, 340, 430, 90, 60, { fill: "fg" })] : []),
+      head(s.title, 90, 480, 900, 220, 82, { fill: "primary" }),
+      rect(870, 730, 120, 10, "secondary", { radius: 5 }),
+      text(s.text, 90, 780, 900, 280, 40, { lh: 1.8 }),
+    ];
+    return { bgImage: GLOW, els: [logo(i % 2 ? 820 : 70, 50, 180, 105), ...body, ...road, ...footer(b)] };
+  });
+  return [cover, ...pages, invitation({ ...c, title: c.program }, b, [c.presenter, c.host].filter(Boolean).join("  |  "))];
+};
+
 export const TEMPLATES: { id: string; name: string; note: string; mode: Mode; make: Make }[] = [
   { id: "workshop", name: "إعلان ورشة", note: "بصورة المقدّم مفرغة", mode: "light", make: workshop },
-  { id: "session", name: "جلسة حوارية", note: "ضيف ومحاور", mode: "light", make: session },
+  { id: "session", name: "جلسة: متقابلان", note: "الضيف والمحاور وجهاً لوجه", mode: "light", make: session },
+  { id: "session-diagonal", name: "جلسة: قطري", note: "الضيف فوق يمين والمحاور تحت يسار", mode: "light", make: sessionWith(diagonal) },
+  { id: "session-focus", name: "جلسة: الضيف أكبر", note: "المحاور بمثلث صغير", mode: "light", make: sessionWith(focus) },
+  { id: "journey", name: "رحلة ريادي", note: "محطات من رحلة الضيف", mode: "light", make: journey },
   { id: "points", name: "كيف؟", note: "نقاط بتنسيقات متبدلة", mode: "light", make: points },
   { id: "gradient", name: "غلاف متدرج", note: "من خلفياتكم", mode: "light", make: gradient },
   { id: "newsletter", name: "النشرة", note: "بشكل النشرة في الموقع", mode: "light", make: newsletter },
