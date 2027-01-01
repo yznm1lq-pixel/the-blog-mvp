@@ -64,21 +64,21 @@ export default function RowadMedia() {
 
   const person = async (file: File) => saveImage(await cutout(file));
 
-  async function photo(key: "photo" | "cover", file?: File) {
+  async function photo(key: "photo" | "cover" | "hostPhoto", file?: File) {
     if (!file) return;
-    setStatus(key === "photo" ? "نفرّغ خلفية الصورة… أول مرة تأخذ وقتاً أطول." : "نرفع الصورة…");
+    setStatus(key !== "cover" ? "نفرّغ خلفية الصورة… أول مرة تأخذ وقتاً أطول." : "نرفع الصورة…");
     try {
-      content({ [key]: key === "photo" ? await person(file) : await saveImage(file) });
+      content({ [key]: key !== "cover" ? await person(file) : await saveImage(file) });
       setStatus("الصورة جاهزة. إن كان القالب مفتوحاً اضغط «حدّث من المحتوى».");
     } catch {
       setStatus("تعذّرت معالجة الصورة. جرّب صورة أوضح بصيغة PNG أو JPG.");
     }
   }
 
-  const field = (label: string, key: "title" | "tag" | "presenter" | "closing" | "bio" | "event" | "date" | "time" | "place", wide = false) => (
+  const field = (label: string, key: "title" | "tag" | "presenter" | "closing" | "bio" | "event" | "date" | "time" | "place" | "host" | "hostBio", wide = false) => (
     <label className={`field${wide ? " wide" : ""}`}>{label}<input value={c[key]} onChange={(e) => content({ [key]: e.target.value })} /></label>
   );
-  const picker = (key: "photo" | "cover", label: string, hint: string) => (
+  const picker = (key: "photo" | "cover" | "hostPhoto", label: string, hint: string) => (
     <div className="drop-slot">
       <b>{label}</b><span className="muted">{hint}</span>
       <div className="row">
@@ -130,20 +130,23 @@ export default function RowadMedia() {
         <div className="fields">
           {field("العنوان", "title", true)}
           {field("التصنيف", "tag")}
-          {field("المقدّم أو الكاتب", "presenter")}
+          {field("المقدّم أو الكاتب أو الضيف", "presenter")}
           <label className="field wide">المتن<textarea rows={12} value={c.body} onChange={(e) => content({ body: e.target.value })} /></label>
           <p className="muted wide">ابدأ عنوان النقطة بـ ## ، والقائمة بـ - ، والاقتباس بـ &gt; . الاقتباس يظهر في الخاتمة.</p>
           {c.kind === "slides" && field("جملة الخاتمة", "closing", true)}
         </div>
         <div className="two-slots">
-          {picker("photo", "صورة المقدّم", "نفرّغ خلفيتها تلقائياً داخل متصفحك.")}
+          {picker("photo", "صورة المقدّم أو الضيف", "نفرّغ خلفيتها تلقائياً داخل متصفحك.")}
+          {picker("hostPhoto", "صورة المحاور", "للجلسات الحوارية، وتتفرغ تلقائياً.")}
           {picker("cover", "صورة الغلاف", "تظهر كما هي في إطارات النشرة والمجلة والقصاصات.")}
         </div>
         <details>
-          <summary>تفاصيل إعلان الورشة</summary>
+          <summary>تفاصيل الورشة والجلسة الحوارية</summary>
           <div className="fields">
             {field("نوع الفعالية", "event")}
-            {field("نبذة المقدّم", "bio")}
+            {field("نبذة المقدّم أو الضيف", "bio")}
+            {field("اسم المحاور", "host")}
+            {field("نبذة المحاور", "hostBio")}
             {field("التاريخ", "date")}
             {field("الوقت", "time")}
             {field("المكان", "place")}

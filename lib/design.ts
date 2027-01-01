@@ -24,7 +24,7 @@ export type El = {
   src?: string;
   contain?: boolean;
   /** مثلث مستدير: شكله أو قصّ الصورة به */
-  mask?: "play" | "up" | "pop";
+  mask?: "play" | "up" | "pop" | "pop-left";
   /** مكان صورة: fill تحل محل العنصر، وpop توضع فوقه وتخرج منه */
   slot?: "fill" | "pop";
 };
@@ -136,10 +136,14 @@ export function renderSlide(c: CanvasRenderingContext2D, s: Slide, env: RenderEn
     } else if (e.type === "image") {
       const img = e.src ? images[e.src] : undefined;
       if (e.mask === "pop") popPath(c, e.w, e.h);
+      else if (e.mask === "pop-left") {
+        // المسار نفسه معكوساً دون عكس الصورة
+        c.save(); c.scale(-1, 1); popPath(c, e.w, e.h); c.restore();
+      }
       else if (e.mask) triPath(c, e.w, e.h, e.mask);
       else { c.beginPath(); c.roundRect(x, y, e.w, e.h, radius); }
       c.clip();
-      if (img && e.mask === "pop") {
+      if (img && (e.mask === "pop" || e.mask === "pop-left")) {
         // الشخص كامل وقاعدته على قاعدة المثلث
         const k = Math.min(e.w / img.naturalWidth, e.h / img.naturalHeight);
         c.drawImage(img, -(img.naturalWidth * k) / 2, e.h / 2 - img.naturalHeight * k, img.naturalWidth * k, img.naturalHeight * k);

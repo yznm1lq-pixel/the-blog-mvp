@@ -130,7 +130,7 @@ export function StudioView({ item, brand, updateItem, kit }: ViewProps) {
       patchSlide((s) => ({
         ...s,
         els: s.els.flatMap((x) => (x.id !== e.id ? [x]
-          : e.slot === "pop" ? [{ ...x, slot: undefined }, { id: eid(), type: "image" as const, mask: "pop" as const, src, x: x.x, y: x.y - 80, w: x.w, h: x.h + 80, fill: x.fill }]
+          : e.slot === "pop" ? [{ ...x, slot: undefined }, { id: eid(), type: "image" as const, mask: (x.rot === 180 ? "pop-left" : "pop") as El["mask"], src, x: x.x, y: x.y - 80, w: x.w, h: x.h + 80, fill: x.fill }]
           : [{ ...x, type: "image" as const, src, slot: undefined, mask: undefined }])),
       }));
       setStatus("");

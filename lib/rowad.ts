@@ -5,7 +5,7 @@ import type { Roles } from "./types";
 
 export type Identity = { name: string; handle: string; hashtag: string; font: string; logo: string; logoLight: string };
 export type Kind = "image" | "slides";
-export type Content = { kind: Kind; tag: string; title: string; body: string; closing: string; presenter: string; bio: string; event: string; date: string; time: string; place: string; photo: string; cover: string };
+export type Content = { kind: Kind; tag: string; title: string; body: string; closing: string; presenter: string; bio: string; event: string; date: string; time: string; place: string; photo: string; cover: string; host: string; hostBio: string; hostPhoto: string };
 
 export const ROLES: Roles = { primary: "#087d54", secondary: "#29d290", accent: "#29d290", ink: "#0b111f", bg: "#ffffff", soft: "#e2f8ee" };
 const GLOW = "/rowad/glow.jpg", GRAD = "/rowad/grad1.jpg", GRAD2 = "/rowad/grad2.jpg";
@@ -18,7 +18,7 @@ export const SAMPLE: Content = {
   title: "كيف تضع سعراً لمنتجك؟",
   body: "## على أساس التكلفة\nتحسب تكلفة المنتج وتضيف هامش ربح ثابتاً\n\n## على أساس المنافسين\nتقارن بأسعار السوق وتختار موقعك بينها\n\n## على أساس القيمة\nتسعّر حسب ما يوفّره المنتج للعميل\n\n## جرّب قبل أن تثبّت\nاختبر سعرين على شريحة صغيرة وقارن النتائج\n\n## راجع سعرك دورياً\nالتكاليف والسوق تتغير، فحدّد موعداً للمراجعة\n\n> السعر رسالة عن قيمة ما تقدّمه",
   closing: "احفظ المنشور وشاركه مع من يهمه",
-  presenter: "اسم المقدّم", bio: "المسمى والخبرة في سطرين", event: "ورشة عمل", date: "السبت 19 سبتمبر", time: "6 – 8 مساءً", place: "عن بُعد", photo: "", cover: "",
+  presenter: "اسم المقدّم", bio: "المسمى والخبرة في سطرين", event: "ورشة عمل", date: "السبت 19 سبتمبر", time: "6 – 8 مساءً", place: "عن بُعد", photo: "", cover: "", host: "اسم المحاور", hostBio: "المسمى والخبرة", hostPhoto: "",
 };
 
 export type Block = { t: "h" | "p" | "li" | "q"; s: string };
@@ -109,11 +109,10 @@ function announcement(c: Content, b: Identity): Page {
     ...footer(b),
   ] };
 }
-const workshop: Make = (c, b) => {
-  const first = announcement(c, b);
-  if (c.kind === "image") return [first];
-  const pages = paginate(sections(c.body), 2).map((group, i) => {
-    const els: El[] = [logo(70, 60), ...pill(c.event, 990, 110), tri(-110, 960, 340, 380, "secondary", { opacity: 0.3 })];
+/** صفحات المحاور المرقمة */
+function agenda(c: Content, b: Identity, label: string): Page[] {
+  return paginate(sections(c.body), 2).map((group, i) => {
+    const els: El[] = [logo(70, 60), ...pill(label, 990, 110), tri(-110, 960, 340, 380, "secondary", { opacity: 0.3 })];
     group.forEach((s, k) => {
       const y = 290 + k * 450;
       els.push(oval(880, y, 110, 110, "secondary"), head(String(i * 2 + k + 1), 880, y + 18, 110, 72, 44, { align: "center", fill: "#0b111f" }),
@@ -121,14 +120,43 @@ const workshop: Make = (c, b) => {
     });
     return { bgImage: GLOW, els: [...(i % 2 ? mirror(els) : els), ...footer(b)] };
   });
-  return [first, ...pages, { bgImage: GRAD, els: [
-    light(b, 440, 120), head("مقعدك ينتظرك", 100, 400, 880, 150, 88, { align: "center", ...white }),
-    head(c.title, 140, 580, 800, 200, 46, { align: "center", ...white }),
-    rect(190, 830, 700, 250, "#ffffff", { radius: 40 }),
-    text([c.date, c.time, c.place].filter(Boolean).join("\n"), 220, 870, 640, 180, 36, { align: "center", fill: "#087d54", weight: 700, lh: 1.6 }),
-    ...footer(b, "#ffffff"),
-  ] }];
-};
+}
+const invitation = (c: Content, b: Identity, names = ""): Page => ({ bgImage: GRAD, els: [
+  light(b, 440, 120), head("مقعدك ينتظرك", 100, 400, 880, 150, 88, { align: "center", ...white }),
+  head(c.title, 140, 580, 800, 180, 46, { align: "center", ...white }),
+  ...(names ? [text(names, 140, 765, 800, 55, 30, { align: "center", ...white })] : []),
+  rect(190, 830, 700, 250, "#ffffff", { radius: 40 }),
+  text([c.date, c.time, c.place].filter(Boolean).join("\n"), 220, 870, 640, 180, 36, { align: "center", fill: "#087d54", weight: 700, lh: 1.6 }),
+  ...footer(b, "#ffffff"),
+] });
+const workshop: Make = (c, b) => (c.kind === "image" ? [announcement(c, b)] : [announcement(c, b), ...agenda(c, b, c.event), invitation(c, b)]);
+
+/* ───── جلسة حوارية: ضيف ومحاور بمثلثين متقابلين ───── */
+const SESSION = "جلسة حوارية";
+/** شخص بمثلثه واسمه. المثلث يشير إلى وسط التصميم */
+function speaker(photo: string, name: string, bio: string, role: string, x: number, toLeft: boolean): El[] {
+  const center = x + 235;
+  return [
+    tri(x, 540, 470, 460, "secondary", { ...(toLeft ? { rot: 180 } : {}), ...(photo ? {} : { slot: "pop" as const }) }),
+    ...(photo ? [pic(photo, x, 455, 470, 545, { mask: toLeft ? "pop-left" : "pop" })] : []),
+    ...pill(role, center + 80, 1005, 24),
+    head(name, x, 1060, 470, 55, 34, { align: "center" }),
+    text(bio, x + 20, 1118, 430, 66, 22, { align: "center", lh: 1.45 }),
+  ];
+}
+function panel(c: Content, b: Identity): Page {
+  return { bgImage: GLOW, els: [
+    logo(70, 60),
+    ...pill(SESSION, 990, 190),
+    head(c.title, 100, 270, 890, 165, 58, { fill: "primary" }),
+    // الضيف على اليمين (يُقرأ أولاً) والمحاور على اليسار
+    ...speaker(c.photo, c.presenter, c.bio, "الضيف", 560, true),
+    ...speaker(c.hostPhoto, c.host, c.hostBio, "المحاور", 50, false),
+    text([c.date && `📅 ${c.date}`, c.time && `🕕 ${c.time}`, c.place && `📍 ${c.place}`].filter(Boolean).join("     "), 90, 1200, 900, 45, 27, { align: "center", fill: "primary", weight: 700 }),
+    ...footer(b),
+  ] };
+}
+const session: Make = (c, b) => (c.kind === "image" ? [panel(c, b)] : [panel(c, b), ...agenda(c, b, "محاور الجلسة"), invitation(c, b, [c.presenter, c.host].filter(Boolean).join("  |  "))]);
 
 /* ───── كيف؟ ───── */
 const points: Make = (c, b) => {
@@ -346,6 +374,7 @@ const scrap: Make = (c, b) => {
 
 export const TEMPLATES: { id: string; name: string; note: string; mode: Mode; make: Make }[] = [
   { id: "workshop", name: "إعلان ورشة", note: "بصورة المقدّم مفرغة", mode: "light", make: workshop },
+  { id: "session", name: "جلسة حوارية", note: "ضيف ومحاور", mode: "light", make: session },
   { id: "points", name: "كيف؟", note: "نقاط بتنسيقات متبدلة", mode: "light", make: points },
   { id: "gradient", name: "غلاف متدرج", note: "من خلفياتكم", mode: "light", make: gradient },
   { id: "newsletter", name: "النشرة", note: "بشكل النشرة في الموقع", mode: "light", make: newsletter },
