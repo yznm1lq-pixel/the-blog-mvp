@@ -26,6 +26,11 @@ import "@fontsource/amiri/400.css";
 import "@fontsource/amiri/700.css";
 import "@fontsource/noto-naskh-arabic/400.css";
 import "@fontsource/noto-naskh-arabic/700.css";
+import "@fontsource/changa/400.css";
+import "@fontsource/changa/500.css";
+import "@fontsource/changa/600.css";
+import "@fontsource/changa/700.css";
+import "@fontsource/changa/800.css";
 import "./globals.css";
 
 export const metadata: Metadata = {

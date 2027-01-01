@@ -7,15 +7,34 @@ import { loadFonts } from "@/lib/fonts";
 import { exportPptx } from "@/lib/pptx";
 import { loadImage, saveImage, useImages } from "@/lib/media";
 import { useStore } from "@/lib/store";
-import { buildDesign, defaultFamily, eid, FAMILIES } from "@/lib/templates";
-import type { Item } from "@/lib/types";
+import { buildDesign, eid, FAMILIES } from "@/lib/templates";
+import type { Brand, Item } from "@/lib/types";
 
 const MODES: [Mode, string][] = [["light", "فاتح"], ["dark", "داكن"], ["color", "لوني"]];
 type Drag = { id: string; mode: "move" | "resize"; px: number; py: number; start: El; scale: number };
 
+export type Choice = { id: string; name: string; note: string; mode: Mode };
+type Kit = { choices: Choice[]; build: (family: string, size: Design["size"], mode?: Mode) => Design; title: string; hint: React.ReactNode };
+type ViewProps = { item: Pick<Item, "id" | "title" | "body" | "design">; brand: Brand; updateItem: (id: string, p: { design: Design }) => void; kit: Kit };
+
+/** محرر النشرة داخل المنصة */
 export function Studio({ item }: { item: Item }) {
   const { brand, updateItem } = useStore();
-  const [design, setDesign] = useState<Design>(() => item.design ?? buildDesign(defaultFamily(brand), item.title, item.body, brand));
+  const kit: Kit = {
+    choices: [
+      ...(brand.styles ?? []).map((s) => ({ id: `style:${s.id}`, name: s.name, note: s.kind === "own" ? "من محتواكم السابق" : "تكوين مستلهم بألوانكم", mode: "light" as Mode })),
+      ...brand.samples.map((s, k) => ({ id: `sample:${s}`, name: `قالبكم ${k + 1}`, note: "من منشوراتكم", mode: "light" as Mode })),
+      ...FAMILIES.map((f) => ({ id: f.id, name: f.name, note: f.note, mode: f.mode })),
+    ],
+    build: (family, size, mode) => buildDesign(family, item.title, item.body, brand, size, mode),
+    title: "اختر قالباً لنشرتك",
+    hint: <>كل معاينة بنصك وهويتك، وكل عنصر قابل للتعديل. تبي قالباً من منشوراتكم؟ <Link href="/brand"><u>ارفعوا ملفاتكم من «هويتنا»</u></Link>.</>,
+  };
+  return <StudioView item={item} brand={brand} updateItem={updateItem} kit={kit} />;
+}
+
+export function StudioView({ item, brand, updateItem, kit }: ViewProps) {
+  const [design, setDesign] = useState<Design>(() => item.design ?? kit.build(kit.choices[0].id, "portrait", kit.choices[0].mode));
   const [index, setIndex] = useState(0);
   const [sel, setSel] = useState("");
   const [editing, setEditing] = useState(false);
@@ -158,7 +177,7 @@ export function Studio({ item }: { item: Item }) {
   const shift = (by: number) => slidesOp((s) => { const [x] = s.splice(i, 1); s.splice(i + by, 0, x); return s; }, i + by);
 
   function regenerate(family: string, mode?: Mode, size = design.size) {
-    change(() => buildDesign(family, item.title, item.body, brand, size, mode));
+    change(() => kit.build(family, size, mode));
     setIndex(0); setSel(""); setGallery(false);
   }
 
@@ -218,31 +237,25 @@ export function Studio({ item }: { item: Item }) {
     </label>
   );
 
-  const choices = [
-    ...(brand.styles ?? []).map((s) => ({ id: `style:${s.id}`, name: s.name, note: s.kind === "own" ? "من محتواكم السابق" : "تكوين مستلهم بألوانكم", mode: "light" as Mode })),
-    ...brand.samples.map((s, k) => ({ id: `sample:${s}`, name: `قالبكم ${k + 1}`, note: "من منشوراتكم", mode: "light" as Mode })),
-    ...FAMILIES.map((f) => ({ id: f.id, name: f.name, note: f.note, mode: f.mode })),
-  ];
-
   if (gallery)
     return (
       <section className="glass pad stack">
         <div className="row between">
           <div>
-            <h2>اختر قالباً لنشرتك</h2>
-            <p className="muted">كل معاينة بنصك وهويتك، وكل عنصر قابل للتعديل. تبي قالباً من منشوراتكم؟ <Link href="/brand"><u>ارفعوا ملفاتكم من «هويتنا»</u></Link>.</p>
+            <h2>{kit.title}</h2>
+            <p className="muted">{kit.hint}</p>
           </div>
           {item.design && <button className="btn" onClick={() => setGallery(false)}>رجوع للتصميم الحالي</button>}
         </div>
         <div className="gallery">
-          {choices.map((f) => {
-            const d = buildDesign(f.id, item.title, item.body, brand, design.size, f.mode);
+          {kit.choices.map((f) => {
+            const d = kit.build(f.id, design.size, f.mode);
             const extra = d.slides.find((s, k) => k > 0 && s.els.length > 3) ?? d.slides[1];
             return (
               <button key={f.id} className="tpl" onClick={() => { if (!item.design || confirm("سيُستبدل تصميمك الحالي بالقالب الجديد. يمكنك التراجع بعدها. متابعة؟")) regenerate(f.id, f.mode); }}>
                 <span className="pair">
                   <canvas ref={(cv) => { if (fontsReady) paint(cv, d.slides[0], 0.25, d); }} />
-                  <canvas ref={(cv) => { if (fontsReady) paint(cv, extra, 0.25, d); }} />
+                  {extra && <canvas ref={(cv) => { if (fontsReady) paint(cv, extra, 0.25, d); }} />}
                 </span>
                 <b>{f.name}</b><span className="muted">{f.note}</span>
               </button>
@@ -260,6 +273,7 @@ export function Studio({ item }: { item: Item }) {
         <label className="btn small">+ صورة<input type="file" hidden accept="image/*" onChange={(e) => { upload(e.target.files?.[0], (id) => add({ type: "image", src: id, w: 640, h: 480, x: 220 })); e.target.value = ""; }} /></label>
         <button className="btn small" onClick={() => add({ type: "rect", radius: 24 })}>+ مستطيل</button>
         <button className="btn small" onClick={() => add({ type: "ellipse", w: 300 })}>+ دائرة</button>
+        <button className="btn small" onClick={() => add({ type: "tri", w: 320, h: 360 })}>+ مثلث</button>
         <button className="btn small" onClick={() => add({ type: "image", src: "logo", contain: true, w: 300, h: 100, x: 390, fill: "fg" })}>+ الشعار</button>
         <span className="sep" />
         <button className="btn small" disabled={!past.current.length} onClick={undo}>تراجع</button>
@@ -364,7 +378,7 @@ export function Studio({ item }: { item: Item }) {
                 {slide.bgImage && <button className="btn small" onClick={() => patchSlide((s) => ({ ...s, bgImage: undefined }))}>أزل الصورة</button>}
                 <button className="btn small" onClick={() => change((d) => ({ ...d, slides: d.slides.map((s) => ({ ...s, bg: slide.bg, bgImage: slide.bgImage })) }))}>طبّقها على الكل</button>
               </div>
-              <p className="muted">لتعديل توزيع ألوان الجهة في كل التصاميم افتح <Link href="/brand"><u>صفحة الهوية</u></Link>.</p>
+              
               <h2>محتوى الشريحة</h2>
               <ul className="layers">
                 {slide.els.filter((e) => e.type === "text" || e.type === "image").map((e) => (
@@ -377,7 +391,7 @@ export function Studio({ item }: { item: Item }) {
       </div>
 
       <div className="glass pad row between">
-        <button className="btn small" onClick={() => { if (confirm("إعادة التوليد من نص النشرة تمسح تعديلاتك على الشرائح. متابعة؟")) regenerate(design.family, design.mode); }}>حدّث من نص النشرة</button>
+        <button className="btn small" onClick={() => { if (confirm("إعادة التوليد من المحتوى تمسح تعديلاتك على الشرائح. متابعة؟")) regenerate(design.family, design.mode); }}>حدّث من المحتوى</button>
         <span className="muted" role="status">{status}</span>
         <div className="row">
           <button className="btn small" onClick={() => exportAll("png")}>هذه الشريحة</button>

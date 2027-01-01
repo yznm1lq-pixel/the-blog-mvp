@@ -27,6 +27,11 @@ async function put(id: string, value: string) {
 }
 
 export async function mediaData(id: string): Promise<string | undefined> {
+  // ملف ثابت من الموقع (خلفيات وشعارات مرفقة)
+  if (id.startsWith("/")) {
+    const blob = await (await fetch(id)).blob();
+    return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+  }
   const local = await get(id);
   if (local || !workspace) return local;
   const { data } = await supabase.from("media").select("data").eq("workspace_id", workspace).eq("id", id).maybeSingle();

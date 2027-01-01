@@ -1,4 +1,4 @@
-export const FONTS = ["Alexandria", "IBM Plex Sans Arabic", "Cairo", "Tajawal", "Almarai", "Readex Pro", "Noto Naskh Arabic", "Amiri"];
+export const FONTS = ["Alexandria", "IBM Plex Sans Arabic", "Cairo", "Tajawal", "Almarai", "Readex Pro", "Noto Naskh Arabic", "Amiri", "Changa"];
 
 export async function loadFonts(...families: string[]) {
   await Promise.allSettled(

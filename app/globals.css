@@ -331,3 +331,12 @@ input[type="checkbox"] { width: auto; }
 .faq summary { cursor: pointer; font-weight: 700; }
 .site-foot { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space-between; border-top: 1px solid var(--line); padding: 20px 0; }
 @media (max-width: 860px) { .feature { grid-template-columns: minmax(0, 1fr); } }
+
+/* رواد ميديا: صفحة مستقلة لمصمم الشرائح */
+.rowad { min-height: 100vh; background: #fff; color: var(--ink); font-family: var(--body); padding: 24px max(18px, calc(50vw - 560px)) 60px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; }
+.rowad header img { max-height: 64px; max-width: 180px; }
+.rowad .glass { border-color: var(--line); background: #fff; }
+.rowad summary { cursor: pointer; font-weight: 700; margin-bottom: 10px; }
+.rowad .color { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.rowad .color input { width: 40px; height: 34px; padding: 2px; }
+@media (max-width: 640px) { .rowad .fields { grid-template-columns: minmax(0, 1fr); } }

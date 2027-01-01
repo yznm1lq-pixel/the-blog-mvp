@@ -1,9 +1,9 @@
 // نموذج التصميم الحر: كل شريحة قائمة عناصر، ويرسمها محرك واحد للمحرر والمصغرات والتصدير
-import { mix, on } from "./color";
+import { mix, on } from "./color.ts";
 import type { Brand } from "./types";
 
 export type Mode = "light" | "dark" | "color";
-export type ElType = "text" | "rect" | "ellipse" | "image";
+export type ElType = "text" | "rect" | "ellipse" | "tri" | "image";
 
 export type El = {
   id: string;
@@ -23,6 +23,8 @@ export type El = {
   /** معرّف صورة محفوظة، أو "logo" لشعار الجهة */
   src?: string;
   contain?: boolean;
+  /** مثلث مستدير: شكله أو قصّ الصورة به */
+  mask?: "play" | "up";
 };
 
 export type Slide = { id: string; bg: string; bgImage?: string; els: El[] };
@@ -86,6 +88,16 @@ function drawImage(c: CanvasRenderingContext2D, img: HTMLImageElement, x: number
   }
 }
 
+/** مثلث مستدير الزوايا حول المركز: يشير يميناً أو للأعلى */
+function triPath(c: CanvasRenderingContext2D, w: number, h: number, dir: "play" | "up") {
+  const p: [number, number][] = dir === "up" ? [[0, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]] : [[-w / 2, -h / 2], [w / 2, 0], [-w / 2, h / 2]];
+  const r = Math.min(w, h) * 0.12;
+  c.beginPath();
+  c.moveTo((p[2][0] + p[0][0]) / 2, (p[2][1] + p[0][1]) / 2);
+  for (let k = 0; k < 3; k++) c.arcTo(...p[k], ...p[(k + 1) % 3], r);
+  c.closePath();
+}
+
 export function renderSlide(c: CanvasRenderingContext2D, s: Slide, env: RenderEnv) {
   const { brand, mode, w, h, images } = env;
   c.save();
@@ -106,9 +118,13 @@ export function renderSlide(c: CanvasRenderingContext2D, s: Slide, env: RenderEn
       c.beginPath(); c.roundRect(x, y, e.w, e.h, radius); c.fillStyle = color; c.fill();
     } else if (e.type === "ellipse") {
       c.beginPath(); c.ellipse(0, 0, e.w / 2, e.h / 2, 0, 0, Math.PI * 2); c.fillStyle = color; c.fill();
+    } else if (e.type === "tri") {
+      triPath(c, e.w, e.h, e.mask ?? "play"); c.fillStyle = color; c.fill();
     } else if (e.type === "image") {
       const img = e.src ? images[e.src] : undefined;
-      c.beginPath(); c.roundRect(x, y, e.w, e.h, radius); c.clip();
+      if (e.mask) triPath(c, e.w, e.h, e.mask);
+      else { c.beginPath(); c.roundRect(x, y, e.w, e.h, radius); }
+      c.clip();
       if (img) drawImage(c, img, x, y, e.w, e.h, e.contain);
       else if (e.src !== "logo") {
         c.fillStyle = color; c.globalAlpha *= 0.25; c.fillRect(x, y, e.w, e.h); c.globalAlpha = e.opacity ?? 1;
