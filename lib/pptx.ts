@@ -1,7 +1,7 @@
 "use client";
 
 // تصدير قابل للتعديل: النصوص والأشكال تبقى عناصر مستقلة، فيستوردها كانفا أو باوربوينت
-import { renderSlide, resolve, SIZES, type Design } from "./design";
+import {  fontOf, renderSlide, resolve, SIZES, type Design } from "./design";
 import type { Brand } from "./types";
 
 export async function exportPptx(design: Design, brand: Brand, images: Record<string, HTMLImageElement | undefined>) {
@@ -26,18 +26,18 @@ export async function exportPptx(design: Design, brand: Brand, images: Record<st
         slide.addText(e.text ?? "", {
           ...at, color: color(e.fill), transparency, rtlMode: true, fit: "shrink", margin: 0, valign: "top",
           align: e.align ?? "right", bold: (e.weight ?? 500) >= 600, fontSize: (e.size ?? 40) / 2,
-          fontFace: e.font === "body" ? brand.bodyFont : brand.headFont, lineSpacingMultiple: (e.lh ?? 1.6) / 1.3,
+          fontFace: fontOf(e, brand), lineSpacingMultiple: (e.lh ?? 1.6) / 1.3,
         });
       } else if (e.type === "image") {
         const img = e.src ? images[e.src] : undefined;
         const src = data(img);
         // القص المثلث لا يدعمه الملف، فنرسمه داخل الصورة نفسها
-        if (img && e.mask) {
+        if (img && (e.mask || e.tone)) {
           const cv = document.createElement("canvas");
           cv.width = e.w; cv.height = e.h;
           renderSlide(cv.getContext("2d")!, { id: "", bg: "#00000000", els: [{ ...e, x: 0, y: 0, rot: 0, opacity: 1 }] }, { brand, mode: design.mode, w: e.w, h: e.h, images });
           slide.addImage({ ...at, data: cv.toDataURL("image/png"), transparency });
-        } else if (src) slide.addImage({ ...at, data: src, transparency, sizing: { type: e.contain ? "contain" : "cover", w: at.w, h: at.h } });
+        } else if (src) slide.addImage({ ...at, data: src, transparency, ...(e.stretch ? {} : { sizing: { type: e.contain ? "contain" as const : "cover" as const, w: at.w, h: at.h } }) });
         else if (e.src === "logo") slide.addText(brand.name, { ...at, color: color(e.fill), rtlMode: true, align: "right", bold: true, fontSize: 18, fontFace: brand.headFont, margin: 0 });
       } else if (e.type === "tri") {
         // مثلث باوربوينت يشير للأعلى: ندوّره 90 درجة ليشير يميناً ونبدّل أبعاد صندوقه

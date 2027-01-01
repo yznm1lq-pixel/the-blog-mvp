@@ -560,6 +560,85 @@ const scrapPlus: Make = (c, b) => {
   ] }];
 };
 
+/* ───── أرشيف: دفتر قصاصات ومجلة مستقلة ───── */
+const AINK = "#27231e", BRICK = "#94452f", MOSS = "#2f5444", SLATE = "#55677a";
+const art = (name: string) => `/rowad/archive/${name}`;
+/** ورق ممزق أو قصاصة جريدة أو شريط */
+const scrapOf = (name: string, x: number, y: number, w: number, h: number, rot = 0, o: O = {}) => pic(art(name), x, y, w, h, { stretch: true, rot, ...o });
+const strip = (x: number, y: number, rot: number, w = 190) => scrapOf("tape.png", x, y, w, 56, rot);
+const serif = (t: string, x: number, y: number, w: number, h: number, size: number, o: O = {}) => text(t, x, y, w, h, size, { font: "serif", weight: 700, fill: AINK, lh: 1.4, ...o });
+const prose = (t: string, x: number, y: number, w: number, h: number, size: number, o: O = {}) => serif(t, x, y, w, h, size, { weight: 400, lh: 1.75, ...o });
+const scribble = (t: string, x: number, y: number, w: number, h: number, size: number, rot: number, o: O = {}) => text(t, x, y, w, h, size, { font: "hand", weight: 700, fill: BRICK, rot, align: "center", lh: 1.5, ...o });
+const line = (x: number, y: number, w: number, h = 2, o: O = {}) => rect(x, y, w, h, AINK, o);
+/** صورة مطبوعة بحافة بيضاء ومعالجة أرشيفية */
+const print = (src: string, x: number, y: number, w: number, h: number, rot: number): El[] => [
+  rect(x + 8, y + 14, w, h, "#000000", { rot, opacity: 0.16 }), rect(x, y, w, h, "#f7f2e6", { rot }),
+  ...frame(src, x + 20, y + 20, w - 40, h - 40, { rot, tone: "archive" }),
+];
+const archive: Make = (c, b) => {
+  const parts = sections(c.body);
+  const folio = (page: string): El[] => [line(70, 150, 940, 3), line(70, 159, 940, 1),
+    logo(830, 38, 180, 96), serif([c.tag, c.date].filter(Boolean).join("، "), 70, 100, 480, 42, 26, { weight: 400, align: "left" }),
+    ...(page ? [serif(page, 500, 98, 80, 46, 30, { align: "center", fill: BRICK })] : [])];
+  const foot = (): El[] => [line(70, 1262, 940, 1), serif(b.handle, 70, 1274, 360, 40, 24, { weight: 400, align: "left" }), serif(b.hashtag, 590, 1274, 420, 40, 24, { weight: 400 })];
+  const page = (els: El[]): Page => ({ bgImage: art("paper.jpg"), bg: "#e7dec9", els });
+  const collage = (single: boolean): Page => page([
+    ...folio(""),
+    scrapOf("news.png", 34, 190, 470, single ? 470 : 650, -6),
+    ...print(c.cover, 300, 215, 690, single ? 500 : 630, 2.5),
+    strip(560, 190, -4), strip(250, single ? 660 : 790, 38, 160),
+    scribble(c.presenter ? `بقلم ${c.presenter}` : "من الأرشيف", 40, single ? 672 : 860, 300, 76, single ? 34 : 40, -6),
+    ...(single
+      ? [serif(c.title, 70, 760, 940, 200, 84, { lh: 1.35 }), line(70, 975, 940, 2),
+        ...parts.slice(0, 3).flatMap((s, k) => { const x = 710 - k * 320; return [
+          serif(s.h || c.tag, x, 995, 300, 60, 31, { fill: BRICK }), prose(joined(s), x, 1060, 300, 185, 25),
+          ...(k < 2 ? [line(x - 12, 1000, 1, 235, { opacity: 0.6 })] : [])]; })]
+      : [serif(c.title, 130, 930, 880, 310, 118, { lh: 1.3 }), rect(1030, 945, 8, 280, BRICK)]),
+    ...foot(),
+  ]);
+  if (c.kind === "image") return [collage(true)];
+  const pages = paginate(parts, 2, 240).map((group, i): Page => {
+    const v = i % 3, n = String(i + 2);
+    const [a, z] = group;
+    let els: El[];
+    if (v === 0)
+      // عمود هامش ضيق يميناً، ومتن عريض
+      els = [line(820, 200, 2, 1000, { opacity: 0.6 }),
+        ...group.flatMap((s, k) => { const y = 215 + k * 450; return [
+          serif(String(i * 2 + k + 1), 850, y - 25, 160, 190, 140, { fill: BRICK, align: "center" }),
+          serif(s.h || c.title, 80, y, 710, 125, 54), prose(joined(s), 80, y + 145, 710, 260, 44)]; }),
+        scrapOf("news.png", 846, 900, 190, 270, 5), strip(856, 884, -8, 150),
+        scrapOf("scrap-olive.png", 60, 1110, 420, 130, -2), scribble("ملاحظة في الهامش", 100, 1142, 340, 66, 34, -2, { fill: AINK })];
+    else if (v === 1)
+      // صورة مائلة مع قصاصتين متداخلتين
+      els = [...print(c.cover, 60, 200, 400, 480, -4), strip(180, 182, 3, 170),
+        scrapOf("scrap-cream.png", 430, 230, 620, 500, 1.5), serif(a.h || c.title, 490, 290, 500, 130, 46, { fill: MOSS, rot: 1.5 }), prose(joined(a), 490, 430, 500, 250, 40, { rot: 1.5 }),
+        ...(z ? [scrapOf("scrap-kraft.png", 50, 720, 830, 510, -1.5), serif(z.h || c.title, 120, 780, 690, 110, 48, { rot: -1.5 }), prose(joined(z), 120, 900, 690, 270, 44, { rot: -1.5 }),
+          scribble("تأمّلها", 870, 960, 180, 90, 44, 9)]
+          : [scribble(quoteOf(c), 120, 820, 840, 260, 56, -3)])];
+    else
+      // عنوان عريض ثم عمودان بفاصل
+      els = [serif(a.h || c.title, 80, 195, 920, 210, 76, { align: "center" }), line(340, 425, 400, 3, { fill: BRICK }),
+        ...group.flatMap((s, k) => { const x = group.length > 1 ? (k ? 80 : 565) : 200, w = group.length > 1 ? 435 : 680; return [
+          ...(k ? [serif(s.h || c.title, x, 465, w, 110, 40, { fill: SLATE })] : group.length > 1 ? [scribble("أولاً", x + w - 190, 465, 190, 80, 40, -5)] : []),
+          prose(joined(s), x, group.length > 1 ? 590 : 500, w, group.length > 1 ? 300 : 380, group.length > 1 ? 38 : 48, group.length > 1 ? {} : { align: "center" })]; }),
+        ...(group.length > 1 ? [line(540, 475, 1, 400)] : []),
+        ...print(c.cover, 90, 915, 520, 320, -2), scrapOf("news.png", 680, 925, 310, 310, 4), strip(760, 905, -5, 150)];
+    return page([...folio(n), ...els, ...foot()]);
+  });
+  return [collage(false), ...pages, page([
+    ...folio(String(pages.length + 2)),
+    scrapOf("news.png", 600, 205, 430, 520, 6),
+    scrapOf("scrap-cream.png", 40, 300, 960, 700, -1.5),
+    strip(110, 300, -32), strip(790, 960, -28),
+    serif(quoteOf(c), 140, 400, 760, 360, 78, { align: "center", rot: -1.5, lh: 1.5 }),
+    line(420, 795, 240, 3, { fill: BRICK, rot: -1.5 }),
+    scribble(c.closing, 150, 830, 740, 120, 44, -1.5),
+    scrapOf("scrap-kraft.png", 250, 1060, 580, 150, 2), serif(`تابعونا ${b.handle}`, 290, 1106, 500, 60, 34, { align: "center", rot: 2 }),
+    ...foot(),
+  ])];
+};
+
 export type Cat = "workshop" | "session" | "knowledge";
 export const CATS: { id: Cat; name: string }[] = [
   { id: "workshop", name: "إعلان الورش" },
@@ -587,6 +666,7 @@ export const TEMPLATES: { id: string; cat: Cat; name: string; note: string; mode
   { id: "magazine", cat: "knowledge", name: "مجلة", note: "إخراج صحفي", mode: "light", make: magazine },
   { id: "scrap", cat: "knowledge", name: "قصاصات", note: "إطارات صور وأوراق", mode: "light", make: scrap },
   { id: "scrap-plus", cat: "knowledge", name: "قصاصات مطوّرة", note: "ورق ممزق ودبابيس وشريط فيلم", mode: "light", make: scrapPlus },
+  { id: "archive", cat: "knowledge", name: "أرشيف", note: "ورق محبّب وقصاصات جرائد وخط يد", mode: "light", make: archive },
 ];
 
 export function buildRowad(family: string, c: Content, b: Identity, size: Design["size"] = "portrait", mode: Mode = "light", marks: Marks = NO_MARKS, logos: SavedLogo[] = []): Design {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { COLOR_ROLES, imageIds, renderSlide, resolve, SIZES, type Design, type El, type Mode, type Slide } from "@/lib/design";
+import { EXTRA_FONTS, COLOR_ROLES, imageIds, renderSlide, resolve, SIZES, type Design, type El, type Mode, type Slide } from "@/lib/design";
 import { loadFonts } from "@/lib/fonts";
 import { exportPptx } from "@/lib/pptx";
 import { loadImage, saveImage, useImages } from "@/lib/media";
@@ -65,7 +65,7 @@ export function StudioView({ item, brand, updateItem, kit }: ViewProps) {
   }, [brand.logo]);
   const images = useMemo(() => ({ ...stored, logo }), [stored, logo]);
 
-  useEffect(() => { loadFonts(brand.headFont, brand.bodyFont).finally(() => setFontsReady(true)); }, [brand.headFont, brand.bodyFont]);
+  useEffect(() => { loadFonts(brand.headFont, brand.bodyFont, ...Object.values(EXTRA_FONTS)).finally(() => setFontsReady(true)); }, [brand.headFont, brand.bodyFont]);
 
   // حفظ التصميم مع المادة
   const initial = useRef(design);

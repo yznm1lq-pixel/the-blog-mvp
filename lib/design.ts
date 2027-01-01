@@ -17,12 +17,17 @@ export type El = {
   text?: string;
   size?: number;
   weight?: number;
-  font?: "head" | "body";
+  /** serif للعناوين الصحفية، وhand للتعليقات بخط اليد */
+  font?: "head" | "body" | "serif" | "hand";
   align?: "right" | "center" | "left";
   lh?: number;
   /** معرّف صورة محفوظة، أو "logo" لشعار الجهة */
   src?: string;
   contain?: boolean;
+  /** تمديد الصورة على الصندوق كاملاً (قصاصات الورق) */
+  stretch?: boolean;
+  /** معالجة أرشيفية للصورة: ألوان باهتة دافئة وحبيبات فيلم */
+  tone?: "archive";
   /** مثلث مستدير: شكله أو قصّ الصورة به */
   mask?: "play" | "up" | "pop" | "pop-left";
   /** شعار أضيف من المكتبة */
@@ -66,7 +71,36 @@ export function resolve(ref: string, brand: Brand, mode: Mode): string {
 
 export type RenderEnv = { brand: Brand; mode: Mode; w: number; h: number; images: Record<string, HTMLImageElement | undefined> };
 
-export const fontOf = (e: El, b: Brand) => (e.font === "body" ? b.bodyFont : b.headFont);
+export const EXTRA_FONTS = { serif: "Amiri", hand: "Aref Ruqaa" };
+export const fontOf = (e: El, b: Brand) => (e.font === "serif" || e.font === "hand" ? EXTRA_FONTS[e.font] : e.font === "body" ? b.bodyFont : b.headFont);
+
+let grain: HTMLCanvasElement | undefined;
+/** بلاطة حبيبات تُولَّد مرة واحدة */
+function grainTile() {
+  if (grain) return grain;
+  grain = document.createElement("canvas");
+  grain.width = grain.height = 256;
+  const c = grain.getContext("2d")!, data = c.createImageData(256, 256);
+  for (let i = 0, seed = 1; i < data.data.length; i += 4) {
+    seed = (seed * 48271) % 2147483647;
+    data.data[i] = data.data[i + 1] = data.data[i + 2] = seed % 256;
+    data.data[i + 3] = 255;
+  }
+  c.putImageData(data, 0, 0);
+  return grain;
+}
+
+/** يبهت الألوان ويدفّئها ويضيف الحبيبات داخل القص الحالي. بأوضاع المزج لأن ctx.filter لا يعمل في Safari */
+function archiveTone(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  const alpha = c.globalAlpha;
+  const layer = (mode: GlobalCompositeOperation, fill: string | CanvasPattern, a: number) => {
+    c.globalCompositeOperation = mode; c.fillStyle = fill; c.globalAlpha = alpha * a; c.fillRect(x, y, w, h);
+  };
+  layer("saturation", "#808080", 0.85);
+  layer("multiply", "#eadbb8", 0.9);
+  layer("soft-light", c.createPattern(grainTile(), "repeat")!, 0.45);
+  c.globalCompositeOperation = "source-over"; c.globalAlpha = alpha;
+}
 
 function wrap(c: CanvasRenderingContext2D, text: string, max: number) {
   const out: string[] = [];
@@ -153,7 +187,11 @@ export function renderSlide(c: CanvasRenderingContext2D, s: Slide, env: RenderEn
         // الشخص كامل وقاعدته على قاعدة المثلث
         const k = Math.min(e.w / img.naturalWidth, e.h / img.naturalHeight);
         c.drawImage(img, -(img.naturalWidth * k) / 2, e.h / 2 - img.naturalHeight * k, img.naturalWidth * k, img.naturalHeight * k);
-      } else if (img) drawImage(c, img, x, y, e.w, e.h, e.contain);
+      } else if (img && e.stretch) c.drawImage(img, x, y, e.w, e.h);
+      else if (img) {
+        drawImage(c, img, x, y, e.w, e.h, e.contain);
+        if (e.tone) archiveTone(c, x, y, e.w, e.h);
+      }
       else if (e.src !== "logo") {
         c.fillStyle = color; c.globalAlpha *= 0.25; c.fillRect(x, y, e.w, e.h); c.globalAlpha = e.opacity ?? 1;
         c.fillStyle = resolve("fg", brand, mode); c.font = `500 30px "${brand.bodyFont}"`; c.textAlign = "center"; c.textBaseline = "middle"; c.direction = "rtl";
