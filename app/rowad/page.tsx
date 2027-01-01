@@ -6,17 +6,20 @@ import { StudioView } from "@/components/studio";
 import { cutout } from "@/lib/cutout";
 import type { Design } from "@/lib/design";
 import { FONTS } from "@/lib/fonts";
-import { mediaData, saveImage } from "@/lib/media";
+import { loadLogos, logoId as newLogoId, MAX_ON_PAGE, NO_MARKS, storeLogos, type Marks, type SavedLogo } from "@/lib/logos";
+import { loadImage, mediaData, saveImage } from "@/lib/media";
 import { buildRowad, ROLES, ROWAD, SAMPLE, TEMPLATES, type Content, type Identity, type Kind } from "@/lib/rowad";
 import { defaultBrand } from "@/lib/seed";
 
 const KEY = "rowad-media:v2";
-type Saved = { identity: Identity; content: Content; design?: Design };
+type Saved = { identity: Identity; content: Content; design?: Design; marks?: Marks };
 
 export default function RowadMedia() {
   const [state, setState] = useState<Saved | null>(null);
   const [status, setStatus] = useState("");
   const [round, setRound] = useState(0);
+  const [logos, setLogos] = useState<SavedLogo[]>([]);
+  useEffect(() => setLogos(loadLogos()), []);
 
   useEffect(() => {
     try {
@@ -43,6 +46,30 @@ export default function RowadMedia() {
 
   if (!state) return <div className="boot" role="status">لحظة…</div>;
   const { identity: who, content: c, design } = state;
+  const marks = { ...NO_MARKS, ...state.marks };
+  const setMarks = (p: Partial<Marks>) => setState((s) => s && { ...s, marks: { ...NO_MARKS, ...s.marks, ...p } });
+  function keep(next: SavedLogo[], done: string) {
+    setLogos(next);
+    setStatus(storeLogos(next) ? done : "تعذّر الحفظ في هذا المتصفح.");
+  }
+  /** يرفع شعاراً جديداً، أو يستبدل صورة شعار محفوظ */
+  async function saveLogo(file?: File, id?: string) {
+    if (!file) return;
+    try {
+      const src = await saveImage(file);
+      const img = await loadImage((await mediaData(src))!);
+      const ratio = img.naturalWidth / img.naturalHeight || 1;
+      if (id) keep(logos.map((l) => (l.id === id ? { id, name: l.name, src, ratio } : l)), "حدّثنا الشعار. اضغط «حدّث من المحتوى» ليظهر في التصميم المفتوح.");
+      else {
+        const added = { id: newLogoId(), name: file.name.replace(/\.[^.]+$/, ""), src, ratio };
+        keep([...logos, added], "حفظنا الشعار.");
+        if (marks.selected.length < MAX_ON_PAGE) setMarks({ selected: [...marks.selected, added.id] });
+      }
+    } catch {
+      setStatus("تعذّرت قراءة الشعار. جرّب PNG أو JPG.");
+    }
+  }
+  const shownIds = marks.selected.filter((id) => logos.some((l) => l.id === id));
   const brand = { ...defaultBrand(), name: who.name, handle: who.handle, tagline: who.hashtag, logo: logoData, roles: ROLES, palette: [ROLES.primary, ROLES.secondary, "#ffffff", ROLES.ink], headFont: who.font, bodyFont: who.font };
 
   /** يبدل الهوية أو نوع التصميم ويرجع لمعرض القوالب */
@@ -123,6 +150,36 @@ export default function RowadMedia() {
 
       <section className="glass pad stack">
         <div className="row between">
+          <h2>الشعارات المحفوظة</h2>
+          <div className="row">
+            <label className="btn small primary">ارفع شعاراً<input type="file" hidden accept="image/*" onChange={(e) => { saveLogo(e.target.files?.[0]); e.target.value = ""; }} /></label>
+            <Link className="btn small" href="/rowad/logo">صمّم شعاراً نصياً</Link>
+          </div>
+        </div>
+        <p className="muted">اختيارية. فعّل ما تريد ظهوره في القوالب، وبحد أقصى {MAX_ON_PAGE} شعارات.</p>
+        {logos.length === 0 && <p className="muted">لا شعارات محفوظة بعد.</p>}
+        <ul className="logo-list">
+          {logos.map((l) => (
+            <li key={l.id}>
+              <div className="thumb"><LogoPreview src={l.src} /></div>
+              <input aria-label="اسم الشعار" value={l.name} maxLength={40} onChange={(e) => keep(logos.map((x) => (x.id === l.id ? { ...x, name: e.target.value } : x)), "")} />
+              <label className="check"><input type="checkbox" checked={shownIds.includes(l.id)} disabled={!shownIds.includes(l.id) && shownIds.length >= MAX_ON_PAGE} onChange={(e) => setMarks({ selected: e.target.checked ? [...shownIds, l.id] : shownIds.filter((x) => x !== l.id) })} />يظهر في القوالب</label>
+              <div className="row">
+                {l.text && <Link className="btn small" href={`/rowad/logo?edit=${l.id}`}>عدّل النص</Link>}
+                <label className="btn small">استبدل الصورة<input type="file" hidden accept="image/*" onChange={(e) => { saveLogo(e.target.files?.[0], l.id); e.target.value = ""; }} /></label>
+                <button className="btn small" onClick={() => { if (confirm(`حذف «${l.name}» من الشعارات المحفوظة؟`)) { keep(logos.filter((x) => x.id !== l.id), "حذفنا الشعار."); setMarks({ selected: shownIds.filter((x) => x !== l.id) }); } }}>احذف</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="fields">
+          <label className="field">مكان ظهورها<select value={marks.on} onChange={(e) => setMarks({ on: e.target.value as Marks["on"] })}><option value="ends">الغلاف والخاتمة</option><option value="all">كل الصفحات</option></select></label>
+          <label className="check"><input type="checkbox" checked={!marks.hideOrg} onChange={(e) => setMarks({ hideOrg: !e.target.checked })} />أظهر شعار الجهة</label>
+        </div>
+      </section>
+
+      <section className="glass pad stack">
+        <div className="row between">
           <h2>المحتوى</h2>
           <div className="seg" role="group" aria-label="نوع التصميم">
             {([["image", "صورة"], ["slides", "شرائح"]] as [Kind, string][]).map(([k, l]) => <button key={k} aria-pressed={c.kind === k} onClick={() => c.kind !== k && restart((s) => ({ ...s, content: { ...s.content, kind: k } }))}>{l}</button>)}
@@ -175,7 +232,7 @@ export default function RowadMedia() {
         item={{ id: "rowad", title: c.title, body: c.body, design }}
         kit={{
           choices: TEMPLATES,
-          build: (family, size, mode) => buildRowad(family, c, who, size, mode),
+          build: (family, size, mode) => buildRowad(family, c, who, size, mode, marks, logos),
           fillSlot: async (file, slot) => (slot === "pop" ? person(file) : saveImage(file)),
           title: "القوالب",
           hint: "كل معاينة بمحتواك وهويتك. اختر قالباً ثم عدّل أي عنصر فيه. بعد تغيير المحتوى اضغط «حدّث من المحتوى».",

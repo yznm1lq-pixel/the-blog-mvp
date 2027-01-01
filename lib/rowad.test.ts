@@ -30,3 +30,31 @@ test("محطات الرحلة: صفحة لكل محطة", () => {
   assert.deepEqual(stationsOf("2020 | البداية | وصف\nمحطة بلا سنة"), [{ year: "2020", title: "البداية", text: "وصف" }, { year: "", title: "محطة بلا سنة", text: "" }]);
   assert.equal(buildRowad("journey", SAMPLE, ROWAD).slides.length, 7);
 });
+
+const LOGOS = [{ id: "a", name: "أ", src: "m-a", ratio: 3 }, { id: "b", name: "ب", src: "m-b", ratio: 1 }, { id: "c", name: "ج", src: "m-c", ratio: 2 }];
+
+test("الشعارات المختارة تظهر في كل قالب دون أن تغطي النص", () => {
+  for (const t of TEMPLATES)
+    for (const size of ["portrait", "square"] as const)
+      for (const kind of ["image", "slides"] as const)
+        for (const selected of [["a"], ["a", "b", "c"]]) {
+          const slides = buildRowad(t.id, { ...SAMPLE, kind }, ROWAD, size, "light", { hideOrg: false, selected, on: "all" }, LOGOS).slides;
+          slides.forEach((s, i) => {
+            const added = s.els.filter((e) => e.type === "image" && e.src?.startsWith("m-"));
+            assert.equal(added.length, selected.length, `${t.id} ${size} ${kind} ${i}`);
+            for (const a of added)
+              for (const e of s.els)
+                if (e.type === "text") assert.ok(a.x >= e.x + e.w || a.x + a.w <= e.x || a.y >= e.y + e.h || a.y + a.h <= e.y, `${t.id} ${size} ${i} ${e.text}`);
+          });
+        }
+});
+
+test("شعار الجهة يمكن إخفاؤه، والإضافات على الغلاف والخاتمة فقط", () => {
+  for (const t of TEMPLATES) {
+    const slides = buildRowad(t.id, SAMPLE, ROWAD, "portrait", "light", { hideOrg: true, selected: ["a"], on: "ends" }, LOGOS).slides;
+    slides.forEach((s, i) => {
+      assert.ok(!s.els.some((e) => e.src === "logo" || e.src === ROWAD.logo || e.src === ROWAD.logoLight), t.id);
+      assert.equal(s.els.some((e) => e.src === "m-a"), i === 0 || i === slides.length - 1, `${t.id} ${i}`);
+    });
+  }
+});

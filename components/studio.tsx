@@ -55,7 +55,9 @@ export function StudioView({ item, brand, updateItem, kit }: ViewProps) {
   const slide = design.slides[i];
   const el = slide.els.find((e) => e.id === sel);
 
-  const stored = useImages([...imageIds(design), ...brand.samples]);
+  // صور المعاينات أيضاً، حتى تظهر الشعارات والصور المضافة قبل اختيار القالب
+  const offered = gallery ? kit.choices.flatMap((f) => imageIds(kit.build(f.id, design.size, f.mode))) : [];
+  const stored = useImages([...imageIds(design), ...offered, ...brand.samples]);
   const [logo, setLogo] = useState<HTMLImageElement>();
   useEffect(() => {
     if (brand.logo) loadImage(brand.logo).then(setLogo, () => setLogo(undefined));

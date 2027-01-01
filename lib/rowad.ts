@@ -1,6 +1,7 @@
 // قوالب «رواد ميديا»: صورة واحدة أو شرائح بغلاف ومحتوى متنوع وخاتمة، بألوان أكاديمية رواد الثابتة
 import type { Design, El, Mode, Slide } from "./design";
 import { SIZES } from "./design.ts";
+import { applyMarks, NO_MARKS, type Marks, type SavedLogo } from "./logos.ts";
 import type { Roles } from "./types";
 
 export type Identity = { name: string; handle: string; hashtag: string; font: string; logo: string; logoLight: string };
@@ -468,7 +469,7 @@ export const TEMPLATES: { id: string; name: string; note: string; mode: Mode; ma
   { id: "scrap", name: "قصاصات", note: "إطارات صور وأوراق", mode: "light", make: scrap },
 ];
 
-export function buildRowad(family: string, c: Content, b: Identity, size: Design["size"] = "portrait", mode: Mode = "light"): Design {
+export function buildRowad(family: string, c: Content, b: Identity, size: Design["size"] = "portrait", mode: Mode = "light", marks: Marks = NO_MARKS, logos: SavedLogo[] = []): Design {
   const t = TEMPLATES.find((x) => x.id === family) ?? TEMPLATES[0];
   // القوالب مرسومة على 1350، ونضغطها رأسياً للمربع
   const k = SIZES[size].h / 1350;
@@ -476,5 +477,5 @@ export function buildRowad(family: string, c: Content, b: Identity, size: Design
     id: id(), bg: p.bg ?? "bg", ...(p.bgImage ? { bgImage: p.bgImage } : {}),
     els: p.els.map((e) => (k === 1 ? e : { ...e, y: Math.round(e.y * k), h: Math.round(e.h * k), ...(e.size ? { size: Math.round(e.size * k) } : {}) })),
   }));
-  return { family: t.id, mode, size, slides };
+  return { family: t.id, mode, size, slides: applyMarks(slides, marks, logos, ["logo", b.logo, b.logoLight], SIZES[size].h) };
 }
