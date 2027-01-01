@@ -25,11 +25,17 @@ export type El = {
   contain?: boolean;
   /** مثلث مستدير: شكله أو قصّ الصورة به */
   mask?: "play" | "up" | "pop" | "pop-left";
+  /** شعار أضيف من المكتبة */
+  mark?: boolean;
   /** مكان صورة: fill تحل محل العنصر، وpop توضع فوقه وتخرج منه */
   slot?: "fill" | "pop";
 };
 
-export type Slide = { id: string; bg: string; bgImage?: string; els: El[] };
+export type Slide = {
+  id: string; bg: string; bgImage?: string; els: El[];
+  /** ما تغيّر عند توزيع الشعارات، ليمكن التراجع عنه: شعار الجهة المخفي، ومقدار ضغط المحتوى */
+  stash?: El[]; squeezed?: number;
+};
 export type Design = { family: string; mode: Mode; size: "portrait" | "square"; slides: Slide[] };
 
 export const SIZES = {

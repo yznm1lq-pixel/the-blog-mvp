@@ -65,20 +65,29 @@ function spot(ratios: number[], els: El[], height: number, org?: El): { x: numbe
 let n = 0;
 const elId = () => `k${Date.now().toString(36)}${(n++).toString(36)}`;
 
-/** يخفي شعار الجهة إن طُلب، ويضيف الشعارات المختارة */
+const scale = (e: El, k: number): El => ({ ...e, y: Math.round(e.y * k), h: Math.round(e.h * k), ...(e.size ? { size: Math.round(e.size * k) } : {}) });
+
+/** يعيد الصفحة كما كانت قبل توزيع الشعارات */
+function unmark({ stash, squeezed, ...slide }: Slide): Slide {
+  let els = slide.els.filter((e) => !e.mark);
+  if (squeezed) els = els.map((e) => scale(e, 1 / squeezed));
+  return { ...slide, els: stash ? [...els, ...stash] : els };
+}
+
+/** يخفي شعار الجهة إن طُلب، ويضيف الشعارات المختارة. يصلح لتصميم جديد أو مفتوح عدّله المستخدم */
 export function applyMarks(slides: Slide[], marks: Marks, logos: SavedLogo[], orgSrcs: string[], height: number): Slide[] {
   const chosen = marks.selected.map((id) => logos.find((l) => l.id === id)).filter((l): l is SavedLogo => !!l).slice(0, MAX_ON_PAGE);
   const isOrg = (e: El) => e.type === "image" && !!e.src && orgSrcs.includes(e.src);
-  return slides.map((slide, i) => {
+  return slides.map(unmark).map((slide, i) => {
     const org = slide.els.find(isOrg);
-    const base = marks.hideOrg ? { ...slide, els: slide.els.filter((e) => !isOrg(e)) } : slide;
+    const base: Slide = marks.hideOrg && org ? { ...slide, els: slide.els.filter((e) => !isOrg(e)), stash: slide.els.filter(isOrg) } : slide;
     if (!chosen.length || (marks.on === "ends" && i !== 0 && i !== slides.length - 1)) return base;
     const ratios = chosen.map((l) => l.ratio);
-    let els = base.els, at = spot(ratios, els, height, org);
+    let squeezed: number | undefined, els = base.els, at = spot(ratios, els, height, org);
     if (!at) {
       // الصفحة ممتلئة: نضغط محتواها قليلاً ونفرد للشعارات شريطاً أسفلها
-      const k = (height - 120) / height;
-      els = els.map((e) => ({ ...e, y: Math.round(e.y * k), h: Math.round(e.h * k), ...(e.size ? { size: Math.floor(e.size * k) } : {}) }));
+      squeezed = (height - 120) / height;
+      els = els.map((e) => scale(e, squeezed!));
       at = spot(ratios, els, height, org);
     }
     if (!at) return base;
@@ -87,12 +96,12 @@ export function applyMarks(slides: Slide[], marks: Marks, logos: SavedLogo[], or
     const total = right - at.x;
     // على الخلفية الداكنة نضع الشعارات على لوحة بيضاء حتى تبقى مقروءة
     if (dark({ x: at.x, y: at.y, w: total, h: at.h }, { ...base, els }))
-      added.push({ id: elId(), type: "rect", x: at.x - 12, y: at.y - 10, w: total + 24, h: at.h + 20, fill: "#ffffff", radius: 20 });
+      added.push({ id: elId(), type: "rect", mark: true, x: at.x - 12, y: at.y - 10, w: total + 24, h: at.h + 20, fill: "#ffffff", radius: 20 });
     chosen.forEach((l, k) => {
       right -= at.widths[k];
-      added.push({ id: elId(), type: "image", src: l.src, x: right, y: at.y, w: at.widths[k], h: at.h, fill: "fg", contain: true });
+      added.push({ id: elId(), type: "image", mark: true, src: l.src, x: right, y: at.y, w: at.widths[k], h: at.h, fill: "fg", contain: true });
       right -= GAP;
     });
-    return { ...base, els: [...els, ...added] };
+    return { ...base, els: [...els, ...added], ...(squeezed ? { squeezed } : {}) };
   });
 }

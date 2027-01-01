@@ -4,34 +4,37 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { StudioView } from "@/components/studio";
 import { cutout } from "@/lib/cutout";
-import type { Design } from "@/lib/design";
+import { SIZES, type Design } from "@/lib/design";
 import { FONTS } from "@/lib/fonts";
-import { loadLogos, logoId as newLogoId, MAX_ON_PAGE, NO_MARKS, storeLogos, type Marks, type SavedLogo } from "@/lib/logos";
+import { applyMarks, loadLogos, logoId as newLogoId, MAX_ON_PAGE, storeLogos, type Marks, type SavedLogo } from "@/lib/logos";
 import { loadImage, mediaData, saveImage } from "@/lib/media";
-import { buildRowad, ROLES, ROWAD, SAMPLE, TEMPLATES, type Content, type Identity, type Kind } from "@/lib/rowad";
+import { buildRowad, CATS, ROLES, ROWAD, TEMPLATES, type Cat, type Content, type Identity, type Kind } from "@/lib/rowad";
+import { loadState, STATE_KEY, type Saved } from "@/lib/rowad-state";
 import { defaultBrand } from "@/lib/seed";
 
-const KEY = "rowad-media:v2";
-type Saved = { identity: Identity; content: Content; design?: Design; marks?: Marks };
+const TITLES: Record<Cat, string> = { workshop: "قوالب الورش", session: "قوالب الجلسات", knowledge: "قوالب المحتوى المعرفي" };
 
 export default function RowadMedia() {
   const [state, setState] = useState<Saved | null>(null);
   const [status, setStatus] = useState("");
   const [round, setRound] = useState(0);
   const [logos, setLogos] = useState<SavedLogo[]>([]);
-  useEffect(() => setLogos(loadLogos()), []);
 
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as Saved | null;
-      if (saved?.identity && saved.content) return setState({ ...saved, identity: { ...ROWAD, ...saved.identity }, content: { ...SAMPLE, ...saved.content } });
-    } catch {}
-    setState({ identity: ROWAD, content: SAMPLE });
-  }, []);
+  useEffect(() => { setLogos(loadLogos()); setState(loadState()); }, []);
   useEffect(() => {
     if (!state) return;
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { setStatus("مساحة المتصفح ممتلئة، فلن يُحفظ آخر تعديل."); }
+    try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch { setStatus("مساحة المتصفح ممتلئة، فلن يُحفظ آخر تعديل."); }
   }, [state]);
+
+  // أي تغيير في الشعارات ينعكس فوراً على التصاميم المفتوحة
+  const sig = state ? JSON.stringify([state.marks.hideOrg, state.marks.on, state.marks.selected.map((id) => logos.find((l) => l.id === id)?.src)]) : "";
+  useEffect(() => {
+    if (!state || state.sig === sig) return;
+    const orgSrcs = ["logo", state.identity.logo, state.identity.logoLight];
+    const designs = Object.fromEntries(Object.entries(state.designs).map(([cat, d]) => [cat, { ...d!, slides: applyMarks(d!.slides, state.marks, logos, orgSrcs, SIZES[d!.size].h) }]));
+    setState({ ...state, designs, sig });
+    setRound((r) => r + 1);
+  }, [state, sig, logos]);
 
   // الشعار الداكن يُرسم عنصراً باسم logo في المحرر، فنحتاج بياناته
   const logoId = state?.identity.logo;
@@ -41,13 +44,13 @@ export default function RowadMedia() {
   }, [logoId]);
 
   const identity = useCallback((p: Partial<Identity>) => setState((s) => s && { ...s, identity: { ...s.identity, ...p } }), []);
-  const content = (p: Partial<Content>) => setState((s) => s && { ...s, content: { ...s.content, ...p } });
-  const saveDesign = useCallback((_: string, p: { design: Design }) => setState((s) => s && { ...s, design: p.design }), []);
+  const content = (p: Partial<Content>) => setState((s) => s && { ...s, contents: { ...s.contents, [s.cat]: { ...s.contents[s.cat], ...p } } });
+  const saveDesign = useCallback((_: string, p: { design: Design }) => setState((s) => s && { ...s, designs: { ...s.designs, [s.cat]: p.design } }), []);
 
   if (!state) return <div className="boot" role="status">لحظة…</div>;
-  const { identity: who, content: c, design } = state;
-  const marks = { ...NO_MARKS, ...state.marks };
-  const setMarks = (p: Partial<Marks>) => setState((s) => s && { ...s, marks: { ...NO_MARKS, ...s.marks, ...p } });
+  const { identity: who, cat, marks } = state;
+  const c = state.contents[cat], design = state.designs[cat];
+  const setMarks = (p: Partial<Marks>) => setState((s) => s && { ...s, marks: { ...s.marks, ...p } });
   function keep(next: SavedLogo[], done: string) {
     setLogos(next);
     setStatus(storeLogos(next) ? done : "تعذّر الحفظ في هذا المتصفح.");
@@ -59,7 +62,7 @@ export default function RowadMedia() {
       const src = await saveImage(file);
       const img = await loadImage((await mediaData(src))!);
       const ratio = img.naturalWidth / img.naturalHeight || 1;
-      if (id) keep(logos.map((l) => (l.id === id ? { id, name: l.name, src, ratio } : l)), "حدّثنا الشعار. اضغط «حدّث من المحتوى» ليظهر في التصميم المفتوح.");
+      if (id) keep(logos.map((l) => (l.id === id ? { id, name: l.name, src, ratio } : l)), "حدّثنا الشعار.");
       else {
         const added = { id: newLogoId(), name: file.name.replace(/\.[^.]+$/, ""), src, ratio };
         keep([...logos, added], "حفظنا الشعار.");
@@ -72,10 +75,11 @@ export default function RowadMedia() {
   const shownIds = marks.selected.filter((id) => logos.some((l) => l.id === id));
   const brand = { ...defaultBrand(), name: who.name, handle: who.handle, tagline: who.hashtag, logo: logoData, roles: ROLES, palette: [ROLES.primary, ROLES.secondary, "#ffffff", ROLES.ink], headFont: who.font, bodyFont: who.font };
 
-  /** يبدل الهوية أو نوع التصميم ويرجع لمعرض القوالب */
-  function restart(patch: (s: Saved) => Saved) {
-    if (design && !confirm("سيُعاد بناء التصميم وتضيع تعديلاتك عليه. متابعة؟")) return;
-    setState((s) => s && { ...patch(s), design: undefined });
+  /** يبدل الهوية (لكل الأقسام) أو نوع التصميم (للقسم الحالي) ويرجع لمعرض القوالب */
+  function restart(patch: (s: Saved) => Saved, all = true) {
+    const built = all ? Object.keys(state!.designs).length > 0 : !!design;
+    if (built && !confirm("سيُعاد بناء التصميم وتضيع تعديلاتك عليه. متابعة؟")) return;
+    setState((s) => s && { ...patch(s), designs: all ? {} : { ...s.designs, [s.cat]: undefined } });
     setRound((r) => r + 1);
   }
 
@@ -178,63 +182,60 @@ export default function RowadMedia() {
         </div>
       </section>
 
+      <div className="seg cats" role="group" aria-label="قسم المحتوى">
+        {CATS.map((x) => <button key={x.id} aria-pressed={cat === x.id} onClick={() => { setStatus(""); setState((s) => s && { ...s, cat: x.id }); }}>{x.name}</button>)}
+      </div>
+
       <section className="glass pad stack">
         <div className="row between">
           <h2>المحتوى</h2>
           <div className="seg" role="group" aria-label="نوع التصميم">
-            {([["image", "صورة"], ["slides", "شرائح"]] as [Kind, string][]).map(([k, l]) => <button key={k} aria-pressed={c.kind === k} onClick={() => c.kind !== k && restart((s) => ({ ...s, content: { ...s.content, kind: k } }))}>{l}</button>)}
+            {([["image", "صورة"], ["slides", "شرائح"]] as [Kind, string][]).map(([k, l]) => <button key={k} aria-pressed={c.kind === k} onClick={() => c.kind !== k && restart((s) => ({ ...s, contents: { ...s.contents, [s.cat]: { ...s.contents[s.cat], kind: k } } }), false)}>{l}</button>)}
           </div>
         </div>
         <div className="fields">
           {field("العنوان", "title", true)}
-          {field("التصنيف", "tag")}
-          {field("المقدّم أو الكاتب أو الضيف", "presenter")}
-          <label className="field wide">المتن<textarea rows={12} value={c.body} onChange={(e) => content({ body: e.target.value })} /></label>
+          {cat === "knowledge" && <>{field("التصنيف", "tag")}{field("الكاتب", "presenter")}{field("التاريخ", "date")}</>}
+          {cat === "workshop" && <>{field("نوع الفعالية", "event")}{field("المقدّم", "presenter")}{field("نبذة المقدّم", "bio")}</>}
+          {cat === "session" && <>{field("الضيف", "presenter")}{field("نبذة الضيف", "bio")}{field("اسم المحاور", "host")}{field("نبذة المحاور", "hostBio")}</>}
+          {cat !== "knowledge" && <>{field("التاريخ", "date")}{field("الوقت", "time")}{field("المكان", "place")}</>}
+          <label className="field wide">{cat === "knowledge" ? "المتن" : "المحاور"}<textarea rows={10} value={c.body} onChange={(e) => content({ body: e.target.value })} /></label>
           <p className="muted wide">ابدأ عنوان النقطة بـ ## ، والقائمة بـ - ، والاقتباس بـ &gt; . الاقتباس يظهر في الخاتمة.</p>
           {c.kind === "slides" && field("جملة الخاتمة", "closing", true)}
         </div>
         <div className="two-slots">
-          {picker("photo", "صورة المقدّم أو الضيف", "نفرّغ خلفيتها تلقائياً داخل متصفحك.")}
-          {picker("hostPhoto", "صورة المحاور", "للجلسات الحوارية، وتتفرغ تلقائياً.")}
-          {picker("cover", "صورة الغلاف", "تظهر كما هي في إطارات النشرة والمجلة والقصاصات.")}
+          {cat === "workshop" && picker("photo", "صورة المقدّم", "نفرّغ خلفيتها تلقائياً داخل متصفحك.")}
+          {cat === "session" && picker("photo", "صورة الضيف", "نفرّغ خلفيتها تلقائياً داخل متصفحك.")}
+          {cat === "session" && picker("hostPhoto", "صورة المحاور", "تتفرغ تلقائياً.")}
+          {cat === "knowledge" && picker("cover", "صورة الغلاف", "تظهر كما هي في إطارات النشرة والمجلة والقصاصات.")}
         </div>
-        <details>
-          <summary>رحلة ريادي: محطات الضيف</summary>
-          <div className="fields">
-            {field("اسم البرنامج", "program", true)}
-            <label className="field wide">المحطات<textarea rows={6} value={c.stations} onChange={(e) => content({ stations: e.target.value })} /></label>
-            <p className="muted wide">كل سطر محطة: السنة | العنوان | الوصف</p>
-            <div className="row wide">
-              <Link className="btn small" href="/rowad/logo">صمّم شعاراً نصياً للبرنامج</Link>
-              {c.programLogo && <><span className="chip">شعار البرنامج مضاف</span><button className="btn small" onClick={() => content({ programLogo: "" })}>أزله</button></>}
+        {cat === "session" && (
+          <details>
+            <summary>رحلة ريادي: محطات الضيف</summary>
+            <div className="fields">
+              {field("اسم البرنامج", "program", true)}
+              <label className="field wide">المحطات<textarea rows={6} value={c.stations} onChange={(e) => content({ stations: e.target.value })} /></label>
+              <p className="muted wide">كل سطر محطة: السنة | العنوان | الوصف</p>
+              <div className="row wide">
+                <Link className="btn small" href="/rowad/logo">صمّم شعاراً نصياً للبرنامج</Link>
+                {c.programLogo && <><span className="chip">شعار البرنامج مضاف</span><button className="btn small" onClick={() => content({ programLogo: "" })}>أزله</button></>}
+              </div>
             </div>
-          </div>
-        </details>
-        <details>
-          <summary>تفاصيل الورشة والجلسة الحوارية</summary>
-          <div className="fields">
-            {field("نوع الفعالية", "event")}
-            {field("نبذة المقدّم أو الضيف", "bio")}
-            {field("اسم المحاور", "host")}
-            {field("نبذة المحاور", "hostBio")}
-            {field("التاريخ", "date")}
-            {field("الوقت", "time")}
-            {field("المكان", "place")}
-          </div>
-        </details>
+          </details>
+        )}
         <p role="status" className="muted">{status}</p>
       </section>
 
       <StudioView
-        key={`${round}-${logoData.length}`}
+        key={`${cat}-${round}-${logoData.length}`}
         brand={brand}
         updateItem={saveDesign}
         item={{ id: "rowad", title: c.title, body: c.body, design }}
         kit={{
-          choices: TEMPLATES,
+          choices: TEMPLATES.filter((t) => t.cat === cat),
           build: (family, size, mode) => buildRowad(family, c, who, size, mode, marks, logos),
           fillSlot: async (file, slot) => (slot === "pop" ? person(file) : saveImage(file)),
-          title: "القوالب",
+          title: TITLES[cat],
           hint: "كل معاينة بمحتواك وهويتك. اختر قالباً ثم عدّل أي عنصر فيه. بعد تغيير المحتوى اضغط «حدّث من المحتوى».",
         }}
       />

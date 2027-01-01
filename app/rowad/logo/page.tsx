@@ -7,7 +7,9 @@ import { trim } from "@/lib/cutout";
 import { loadFonts, FONTS } from "@/lib/fonts";
 import { loadLogos, logoId, storeLogos, type SavedLogo, type TextLogo } from "@/lib/logos";
 import { loadImage, mediaData, put, saveImage } from "@/lib/media";
-import { ROLES, ROWAD, SAMPLE } from "@/lib/rowad";
+import { ROLES } from "@/lib/rowad";
+import { loadState, STATE_KEY } from "@/lib/rowad-state";
+import { MAX_ON_PAGE } from "@/lib/logos";
 
 const KEY = "rowad-wordmark:v2", FONT_ID = "rowad-font";
 const COLORS = [ROLES.primary, ROLES.secondary, ROLES.ink, "#ffffff"];
@@ -174,8 +176,9 @@ export default function Wordmark() {
   async function useInDesigns() {
     try {
       const programLogo = await saveImage(await toBlob(draw(s!, mark)));
-      const saved = JSON.parse(localStorage.getItem("rowad-media:v2") ?? "null") ?? { identity: ROWAD, content: SAMPLE };
-      localStorage.setItem("rowad-media:v2", JSON.stringify({ ...saved, content: { ...saved.content, program: s!.name, programLogo } }));
+      const saved = loadState();
+      saved.contents.session = { ...saved.contents.session, program: s!.name, programLogo };
+      localStorage.setItem(STATE_KEY, JSON.stringify(saved));
       setStatus("أضفناه لقالب «رحلة ريادي».");
     } catch {
       setStatus("تعذّرت الإضافة. اكتب الاسم وجرّب مرة ثانية.");
@@ -193,7 +196,16 @@ export default function Wordmark() {
       if (!storeLogos(next)) return setStatus("تعذّر الحفظ في هذا المتصفح.");
       setLogos(next);
       setEditing(entry.id);
-      setStatus(id ? `حدّثنا «${entry.name}».` : `حفظنا «${entry.name}». فعّله من صفحة مصمم الشرائح.`);
+      // الشعار الجديد يظهر في القوالب مباشرة ما دام هناك متسع
+      let shown = !!id;
+      if (!id) {
+        const state = loadState(), selected = state.marks.selected.filter((x) => next.some((l) => l.id === x));
+        if (selected.length < MAX_ON_PAGE) {
+          localStorage.setItem(STATE_KEY, JSON.stringify({ ...state, marks: { ...state.marks, selected: [...selected, entry.id] } }));
+          shown = true;
+        }
+      }
+      setStatus(id ? `حدّثنا «${entry.name}».` : `حفظنا «${entry.name}»${shown ? " وأضفناه للقوالب." : ". فعّله من مصمم الشرائح."}`);
     } catch {
       setStatus("تعذّر الحفظ. اكتب الاسم وجرّب مرة ثانية.");
     }

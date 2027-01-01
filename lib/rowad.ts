@@ -456,17 +456,137 @@ const journey: Make = (c, b) => {
   return [cover, ...pages, invitation({ ...c, title: c.program }, b, [c.presenter, c.host].filter(Boolean).join("  |  "))];
 };
 
-export const TEMPLATES: { id: string; name: string; note: string; mode: Mode; make: Make }[] = [
-  { id: "workshop", name: "إعلان ورشة", note: "بصورة المقدّم مفرغة", mode: "light", make: workshop },
-  { id: "session", name: "جلسة: متقابلان", note: "الضيف والمحاور وجهاً لوجه", mode: "light", make: session },
-  { id: "session-diagonal", name: "جلسة: قطري", note: "الضيف فوق يمين والمحاور تحت يسار", mode: "light", make: sessionWith(diagonal) },
-  { id: "session-focus", name: "جلسة: الضيف أكبر", note: "المحاور بمثلث صغير", mode: "light", make: sessionWith(focus) },
-  { id: "journey", name: "رحلة ريادي", note: "محطات من رحلة الضيف", mode: "light", make: journey },
-  { id: "points", name: "كيف؟", note: "نقاط بتنسيقات متبدلة", mode: "light", make: points },
-  { id: "gradient", name: "غلاف متدرج", note: "من خلفياتكم", mode: "light", make: gradient },
-  { id: "newsletter", name: "النشرة", note: "بشكل النشرة في الموقع", mode: "light", make: newsletter },
-  { id: "magazine", name: "مجلة", note: "إخراج صحفي", mode: "light", make: magazine },
-  { id: "scrap", name: "قصاصات", note: "إطارات صور وأوراق", mode: "light", make: scrap },
+/* ───── ورشة: تذكرة (التصميم الثاني) ───── */
+function ticket(c: Content, b: Identity): Page {
+  const topics = sections(c.body).map((s) => s.h || s.lines[0]).filter(Boolean).slice(0, 4);
+  const edge = Array.from({ length: 22 }, (_, i) => oval(i * 50 - 2, 782, 36, 36, "#ffffff"));
+  const facts = [c.date, c.time, c.place].filter(Boolean);
+  const cell = 860 / Math.max(1, facts.length);
+  return { bg: "#ffffff", els: [
+    pic(GRAD2, 0, 0, 1080, 800), ...edge,
+    light(b, 780, 50), ...pill(c.event, 990, 210, 30, "#ffffff", "#087d54"),
+    head(c.title, 500, 300, 490, 330, 68, white),
+    head(c.presenter, 500, 645, 490, 60, 38, white), text(c.bio, 500, 708, 490, 70, 23, { ...white, lh: 1.4 }),
+    tri(30, 330, 450, 450, "#ffffff", c.photo ? { opacity: 0.9 } : { opacity: 0.9, slot: "pop" }),
+    ...(c.photo ? [pic(c.photo, 30, 250, 450, 532, { mask: "pop" })] : []),
+    ...(topics.length ? [head("محاور الورشة", 90, 840, 900, 60, 34, { fill: "primary" })] : []),
+    ...topics.flatMap((t, i) => {
+      const x = i % 2 ? 90 : 550, y = 915 + Math.floor(i / 2) * 106;
+      return [rect(x, y, 440, 92, "soft", { radius: 22 }), text(t, x + 20, y + 28, 400, 60, 25, { weight: 700, align: "center", lh: 1.35 })];
+    }),
+    ...(facts.length ? [rect(90, 1140, 900, 100, "primary", { radius: 24 })] : []),
+    ...facts.map((f, i) => text(f, Math.round(990 - (i + 1) * cell), 1166, Math.round(cell), 50, 26, { ...white, align: "center", weight: 700 })),
+    ...footer(b),
+  ] };
+}
+/** محاور الورشة: شريط متدرج أعلى الصفحة، وبطاقة لكل محور */
+const ticketAgenda = (c: Content, b: Identity): Page[] =>
+  paginate(sections(c.body), 2).map((group, i) => ({ bg: "#ffffff", els: [
+    pic(GRAD2, 0, 0, 1080, 260), light(b, 80, 70), head(c.event, 440, 95, 550, 80, 46, white),
+    ...group.flatMap((s, k) => {
+      const y = 320 + k * 450;
+      return [rect(90, y, 900, 410, "soft", { radius: 40 }), head(String(i * 2 + k + 1).padStart(2, "0"), 120, y + 30, 220, 130, 90, { fill: "secondary", align: "left" }),
+        head(s.h || c.title, 370, y + 50, 580, 130, 42, { fill: "primary" }), text(joined(s), 130, y + 205, 820, 180, 33, { lh: 1.75 })];
+    }),
+    ...footer(b),
+  ] }));
+const workshopTicket: Make = (c, b) => (c.kind === "image" ? [ticket(c, b)] : [ticket(c, b), ...ticketAgenda(c, b), invitation(c, b)]);
+
+/* ───── قصاصات مطوّرة: ورق ممزق ودبابيس وأختام وشريط فيلم ───── */
+const KRAFT = "#d9c8a9", CARD = "#fbf8f0";
+const pin = (x: number, y: number): El[] => [oval(x + 5, y + 9, 46, 46, "#000000", { opacity: 0.18 }), oval(x, y, 46, 46, "primary"), oval(x + 11, y + 9, 13, 13, "#ffffff", { opacity: 0.8 })];
+/** ختم دائري بكلمة */
+const stamp = (t: string, x: number, y: number, d = 190): El[] =>
+  t ? [oval(x, y, d, d, "primary"), oval(x + 10, y + 10, d - 20, d - 20, CARD), oval(x + 20, y + 20, d - 40, d - 40, "soft"), head(t, x + 28, y + d / 2 - 30, d - 56, 60, 30, { align: "center", fill: "primary", rot: -12 })] : [];
+/** حافة ممزقة: دوائر بلون الورقة على أعلاها */
+const torn = (x: number, y: number, w: number, fill: string): El[] =>
+  Array.from({ length: Math.floor(w / 30) }, (_, i) => { const d = 24 + ((i * 7) % 5) * 5; return oval(x + i * 30, y - d / 2 + ((i * 3) % 4), d, d, fill); });
+/** بطاقة مسطرة */
+const ruled = (x: number, y: number, w: number, h: number): El[] => [
+  rect(x + 10, y + 14, w, h, "#000000", { opacity: 0.12, radius: 10 }), rect(x, y, w, h, CARD, { radius: 10 }),
+  ...Array.from({ length: Math.floor((h - 120) / 72) }, (_, i) => rect(x + 30, y + 110 + i * 72, w - 60, 2, "primary", { opacity: 0.16 })),
+  rect(x + w - 66, y + 20, 3, h - 40, "secondary", { opacity: 0.7 }),
+];
+/** صورة داخل شريط فيلم */
+const film = (src: string, x: number, y: number, w: number, h: number): El[] => {
+  const holes = Math.floor((w - 20) / 56);
+  return [rect(x, y, w, h, INK, { radius: 14 }),
+    ...Array.from({ length: holes }, (_, i) => [rect(x + 22 + i * 56, y + 16, 28, 22, CARD, { radius: 5 }), rect(x + 22 + i * 56, y + h - 38, 28, 22, CARD, { radius: 5 })]).flat(),
+    ...frame(src, x + 30, y + 58, w - 60, h - 116)];
+};
+const scrapPlus: Make = (c, b) => {
+  const sign = (): El[] => [logo(820, 1226, 170, 100), text(b.handle, 90, 1255, 360, 46, 24, { align: "left", fill: INK })];
+  const banner = (y: number, h: number, size: number): El[] => [
+    rect(70, y, 940, h, CARD, { rot: 1.2 }), ...torn(76, y, 928, CARD),
+    rect(220, y + h - 66, 640, 34, "secondary", { opacity: 0.45, rot: -1 }),
+    head(c.title, 110, y + 28, 860, h - 44, size, { align: "center", fill: INK, rot: 1.2 }),
+  ];
+  const cover = (): Page => ({ bg: KRAFT, els: [
+    rect(250, 190, 660, 730, CARD, { rot: 7, radius: 6 }), rect(160, 210, 660, 730, "soft", { rot: -8, radius: 6 }),
+    ...polaroid(c.cover, 200, 210, 680, 750, -2, c.presenter), ...pin(190, 240), ...pin(850, 880),
+    ...stamp(c.tag, 60, 40), ...banner(1000, 220, 64), ...sign(),
+  ] });
+  if (c.kind === "image")
+    return [{ bg: KRAFT, els: [
+      ...stamp(c.tag, 60, 40, 170), ...banner(240, 230, 62),
+      ...polaroid(c.cover, 590, 540, 420, 560, 4, c.presenter),
+      ...sections(c.body).slice(0, 3).flatMap((s, k) => { const y = 525 + k * 232; return [rect(70, y, 480, 212, CARD, { rot: k % 2 ? 1.5 : -1.5, radius: 8 }), ...pin(505, y - 14),
+        head(s.h || c.tag, 100, y + 20, 390, 60, 30, { fill: "primary" }), text(joined(s), 100, y + 88, 420, 110, 25, { fill: INK, lh: 1.5 })]; }),
+      ...sign(),
+    ] }];
+  const pages = paginate(sections(c.body), 2, 240).map((group, i): Page => {
+    const v = i % 3;
+    let els: El[];
+    if (v === 0)
+      els = [...ruled(80, 120, 920, 1060), rect(430, 95, 220, 54, "secondary", { opacity: 0.6, rot: -3 }), ...stamp(String(i + 1), 110, 960, 160),
+        ...group.flatMap((s, k) => { const y = 200 + k * 440; return [head(s.h || c.title, 150, y, 750, 130, 46, { fill: "primary" }), text(joined(s), 150, y + 150, 750, 250, 35, { fill: INK, lh: 2.05 })]; })];
+    else if (v === 1)
+      els = group.flatMap((s, k) => { const x = k ? 80 : 230, y = 120 + k * 540, rot = k ? -2.5 : 2.5;
+        return [rect(x + 12, y + 16, 770, 480, "#000000", { rot, opacity: 0.12 }), rect(x, y, 770, 480, k ? "soft" : CARD, { rot }), ...pin(x + 362, y - 16),
+          head(s.h || c.title, x + 50, y + 60, 670, 130, 44, { fill: "primary", rot }), text(joined(s), x + 50, y + 210, 670, 230, 34, { fill: INK, rot, lh: 1.7 })]; });
+    else
+      els = [...film(c.cover, 60, 70, 960, 470), rect(70, 610, 940, 580, CARD, { rot: -0.8 }), ...torn(76, 610, 928, CARD),
+        ...group.flatMap((s, k) => { const y = 650 + k * 265; return [head(s.h || c.title, 120, y, 840, 70, 38, { fill: "primary" }), text(joined(s), 120, y + 80, 840, 165, 31, { fill: INK, lh: 1.65 })]; })];
+    return { bg: KRAFT, els: [...els, ...sign()] };
+  });
+  return [cover(), ...pages, { bg: KRAFT, els: [
+    rect(110, 210, 860, 880, "#000000", { rot: -2, opacity: 0.12 }), rect(90, 190, 860, 880, CARD, { rot: -2 }),
+    ...pin(140, 220), ...pin(870, 195), ...stamp("شكراً", 440, 90),
+    head(quoteOf(c), 160, 360, 730, 380, 66, { align: "center", fill: "primary", rot: -2 }),
+    rect(290, 765, 500, 12, "secondary", { opacity: 0.6, rot: -2 }),
+    text(c.closing, 170, 810, 710, 120, 34, { align: "center", fill: INK, rot: -2 }),
+    rect(250, 960, 540, 90, "secondary", { radius: 12, rot: -2 }), text(`تابعونا ${b.handle}`, 270, 980, 500, 55, 30, { align: "center", fill: INK, weight: 700, rot: -2 }),
+    logo(440, 1150, 200, 110),
+  ] }];
+};
+
+export type Cat = "workshop" | "session" | "knowledge";
+export const CATS: { id: Cat; name: string }[] = [
+  { id: "workshop", name: "إعلان الورش" },
+  { id: "session", name: "إعلان الجلسات" },
+  { id: "knowledge", name: "المحتوى المعرفي" },
+];
+export const catOf = (family: string): Cat => TEMPLATES.find((t) => t.id === family)?.cat ?? "knowledge";
+
+export const SAMPLES: Record<Cat, Content> = {
+  knowledge: SAMPLE,
+  workshop: { ...SAMPLE, title: "من الفكرة إلى أول عميل", body: "## فهم العميل\nمن هو، وما المشكلة التي يريد حلها\n\n## اختبار الفكرة\nتجربة صغيرة قبل أن تبني\n\n## العرض والتسعير\nكيف تقدّم منتجك بوضوح\n\n## أول عملية بيع\nخطوات عملية تبدأ بها هذا الأسبوع\n\n> ابدأ صغيراً وتعلّم بسرعة", closing: "سجّل مقعدك قبل اكتمال العدد" },
+  session: { ...SAMPLE, title: "قصص من بدايات المشاريع", body: "## البداية\nكيف وُلدت الفكرة\n\n## التحديات\nأصعب قرار في الطريق\n\n## الدروس\nما كان سيفعله بشكل مختلف\n\n## أسئلة الحضور\nحوار مفتوح مع الضيف\n\n> كل رحلة تبدأ بخطوة", closing: "احضر واسأل الضيف مباشرة" },
+};
+
+export const TEMPLATES: { id: string; cat: Cat; name: string; note: string; mode: Mode; make: Make }[] = [
+  { id: "workshop", cat: "workshop", name: "إعلان ورشة", note: "بصورة المقدّم مفرغة", mode: "light", make: workshop },
+  { id: "workshop-ticket", cat: "workshop", name: "ورشة: تذكرة", note: "لوح متدرج ومحاور في بطاقات", mode: "light", make: workshopTicket },
+  { id: "session", cat: "session", name: "جلسة: متقابلان", note: "الضيف والمحاور وجهاً لوجه", mode: "light", make: session },
+  { id: "session-diagonal", cat: "session", name: "جلسة: قطري", note: "الضيف فوق يمين والمحاور تحت يسار", mode: "light", make: sessionWith(diagonal) },
+  { id: "session-focus", cat: "session", name: "جلسة: الضيف أكبر", note: "المحاور بمثلث صغير", mode: "light", make: sessionWith(focus) },
+  { id: "journey", cat: "session", name: "رحلة ريادي", note: "محطات من رحلة الضيف", mode: "light", make: journey },
+  { id: "points", cat: "knowledge", name: "كيف؟", note: "نقاط بتنسيقات متبدلة", mode: "light", make: points },
+  { id: "gradient", cat: "knowledge", name: "غلاف متدرج", note: "من خلفياتكم", mode: "light", make: gradient },
+  { id: "newsletter", cat: "knowledge", name: "النشرة", note: "بشكل النشرة في الموقع", mode: "light", make: newsletter },
+  { id: "magazine", cat: "knowledge", name: "مجلة", note: "إخراج صحفي", mode: "light", make: magazine },
+  { id: "scrap", cat: "knowledge", name: "قصاصات", note: "إطارات صور وأوراق", mode: "light", make: scrap },
+  { id: "scrap-plus", cat: "knowledge", name: "قصاصات مطوّرة", note: "ورق ممزق ودبابيس وشريط فيلم", mode: "light", make: scrapPlus },
 ];
 
 export function buildRowad(family: string, c: Content, b: Identity, size: Design["size"] = "portrait", mode: Mode = "light", marks: Marks = NO_MARKS, logos: SavedLogo[] = []): Design {
