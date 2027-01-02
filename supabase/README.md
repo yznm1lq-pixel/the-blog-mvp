@@ -29,3 +29,6 @@ values ('maz', encode(sha256(convert_to(lower('الرمز-هنا'), 'utf8')), 'h
 لسحب وصول شخص: احذف صفه من `studio_members`.
 
 ترحيل `studio_requests` يضيف طلبات القوالب. العضو يرسل ويرى طلباته فقط، ومن له صف `admin` في `studio_members` يرى الكل ويغيّر الحالة من `/private`.
+
+ترحيل `lock_platform_admin`: يقفل إنشاء المساحات، ويضيف `studio_spaces` و`early_access` و`studio_joins` و`studio_feedback`، ودوال الأدمن `approve_join` و`admin_accounts`.
+لفتح المنصة لاحقاً: احذف التحويلات من `next.config.ts` وأعد `grant execute` على `create_workspace` و`join_workspace` للدور `authenticated`.
