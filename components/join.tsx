@@ -85,6 +85,8 @@ export function InviteJoin({ token, done }: { token: string; done: () => void })
   const [name, setName] = useState("");
   const [result, setResult] = useState("");
   const [busy, setBusy] = useState(false);
+  const [trial, setTrial] = useState(false);
+  useEffect(() => { supabase.rpc("invite_trial", { p_token: token }).then(({ data }) => setTrial(data === true)); }, [token]);
   useEffect(() => { supabase.rpc("invite_info", { p_token: token }).then(({ data }) => setPage((data as string | null) ?? "")); }, [token]);
   async function send(e: React.FormEvent) {
     e.preventDefault();
@@ -95,6 +97,7 @@ export function InviteJoin({ token, done }: { token: string; done: () => void })
   }
   if (page === null) return <p className="muted" role="status">لحظة…</p>;
   if (!page || result === "invalid") return <div className="glass pad stack"><p>الرابط ما عاد يشتغل. اطلب من مدير الحساب رابطاً جديداً.</p><button className="btn" onClick={done}>متابعة</button></div>;
+  if (result === "joined") return <div className="glass pad stack"><h2>حسابك جاهز</h2><p>أنت مدير حساب {page}، وتقدر تغيّر اسمه من خانة «الهوية».</p><button className="btn primary" onClick={done}>ادخل الحساب</button></div>;
   if (result === "pending" || result === "member") {
     return (
       <div className="glass pad stack">
@@ -106,11 +109,11 @@ export function InviteJoin({ token, done }: { token: string; done: () => void })
   }
   return (
     <form className="glass pad stack" onSubmit={send}>
-      <p className="muted">دعوة من</p>
+      <p className="muted">{trial ? "تجربتك المسبقة" : "دعوة من"}</p>
       <h2>{page}</h2>
-      <p>تدعوك للانضمام لفريقها في المدونة.</p>
+      <p>{trial ? "اكتب اسمك ونفتح لك حسابك الخاص." : "تدعوك للانضمام لفريقها في المدونة."}</p>
       <label className="field">اسمك<input required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} /></label>
-      <button className="btn primary" disabled={busy}>أرسل للمدير</button>
+      <button className="btn primary" disabled={busy}>{trial ? "افتح حسابي" : "أرسل للمدير"}</button>
       {result === "error" && <p role="status">ما وصل طلبك. جرّب مرة ثانية.</p>}
     </form>
   );

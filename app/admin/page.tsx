@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Dashboard, type PageStat } from "@/components/dashboard";
+import { EarlyList, type Early } from "@/components/early-admin";
 import { day, RequestFiles, STATUS, type Row } from "@/components/requests";
 import { placeLink } from "@/lib/place";
 import { supabase } from "@/lib/supabase";
@@ -11,7 +12,6 @@ import { supabase } from "@/lib/supabase";
 type Join = { slug: string | null; user_id: string; email: string; name: string; note: string; status: "pending" | "approved" | "rejected"; created_at: string };
 type Note = { id: number; email: string; slug: string; rating: number; message: string; status: "new" | "done"; created_at: string };
 type Report = { id: number; kind: string; message: string; page: string; user_name: string; screen: string; status: "new" | "done"; created_at: string };
-type Early = { id: number; name: string; email: string; note: string; status: "new" | "done"; created_at: string };
 type Account = { email: string; pages: string; joined: string; last_seen: string | null };
 type Data = { joins: Join[]; requests: Row[]; feedback: Note[]; reports: Report[]; early: Early[]; accounts: Account[]; spaces: { slug: string; name: string }[]; pages: PageStat[] };
 
@@ -150,14 +150,7 @@ export default function Admin() {
           ))}</ul>
         ) : <p className="muted">ما فيه بلاغات.</p>)}
 
-        {tab === "early" && (data.early.length ? (
-          <ul className="cards">{data.early.map((p) => (
-            <li key={p.id}>
-              <strong>{p.name}</strong><bdi>{p.email}</bdi>{p.note && <p>{p.note}</p>}<span className="muted">{day(p.created_at)}</span>
-              {p.status === "new" ? <button className="btn small" onClick={() => mark("early_access", "id", p.id, "done")}>تواصلت معه</button> : <span className="chip">تم التواصل</span>}
-            </li>
-          ))}</ul>
-        ) : <p className="muted">ما سجّل أحد بعد.</p>)}
+        {tab === "early" && <EarlyList list={data.early} joined={(email) => data.accounts.some((a) => a.email.toLowerCase() === email && a.pages)} reload={load} />}
 
         {tab === "accounts" && (
           <>

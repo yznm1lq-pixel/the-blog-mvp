@@ -23,6 +23,8 @@ export default function PrivateDoor() {
   const used = () => { localStorage.removeItem("almodawana:invite"); setInvite(""); again(); };
   const [inviter, setInviter] = useState("");
   useEffect(() => { if (invite) supabase.rpc("invite_info", { p_token: invite }).then(({ data }) => setInviter((data as string | null) ?? "")); }, [invite]);
+  const [trial, setTrial] = useState(false);
+  useEffect(() => { if (invite) supabase.rpc("invite_trial", { p_token: invite }).then(({ data }) => setTrial(data === true)); }, [invite]);
   const again = () => { setState((s) => ({ ...s, step: "loading" })); setRound((r) => r + 1); };
 
   useEffect(() => {
@@ -63,7 +65,7 @@ export default function PrivateDoor() {
         <Link className="sitename" href="/" style={{ justifyContent: "center" }}><span className="drop" />المدونة</Link>
         <h1 style={{ textAlign: "center" }}>حساب خاص</h1>
       </header>
-      {invite && state.step === "login" && <p className="invite-banner">{inviter ? `دعوة من ${inviter} للانضمام لفريقها.` : "عندك دعوة لفريق."} اختر «حساب جديد»، أو «دخول» إذا عندك حساب.</p>}
+      {invite && state.step === "login" && <p className="invite-banner">{trial ? "تجربتك المسبقة جاهزة. سجّل بنفس البريد اللي طلبت فيه." : inviter ? `دعوة من ${inviter} للانضمام لفريقها.` : "عندك دعوة لفريق."} اختر «حساب جديد»، أو «دخول» إذا عندك حساب.</p>}
       {state.step === "login" && <Login path="/private" done={again} />}
       {invite && (state.step === "join" || state.step === "pick") && <InviteJoin token={invite} done={used} />}
       {!invite && state.step === "join" && <Join done={again} />}
