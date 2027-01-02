@@ -27,7 +27,7 @@ export function define(id: SpaceId, name: string): Space {
 export function rolesOf(who: Identity): Roles {
   const c = who.colors;
   if (!c) return ROLES;
-  return { primary: c.primary, secondary: c.secondary, accent: on(c.primary) === "#ffffff" ? c.secondary : c.primary, ink: "#15161a", bg: "#ffffff", soft: mix(c.primary, "#ffffff", 0.92) };
+  return { primary: c.primary, secondary: c.secondary, accent: c.accent ?? (on(c.primary) === "#ffffff" ? c.secondary : c.primary), ink: c.ink ?? "#15161a", bg: c.bg ?? "#ffffff", soft: mix(c.primary, "#ffffff", 0.92) };
 }
 
 export const spaceKeys = (id: SpaceId) => ({ state: `${id}-media:v2`, logos: `${id}-logos:v1`, wordmark: `${id}-wordmark:v2`, font: `${id}-font`, sync: `${id}-sync` });

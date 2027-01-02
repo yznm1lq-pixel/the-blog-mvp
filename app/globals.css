@@ -713,3 +713,17 @@ body { font-size: 17px; }
 @media (max-width: 800px) { .admin-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 22px; } .admin-grid { grid-template-columns: minmax(0, 1fr); } }
 .columns[data-dense] { gap: 2px; }
 .columns[data-dense] small { visibility: hidden; }
+/* بناء الهوية */
+.palette span { display: inline-flex; margin-inline-end: 8px; vertical-align: middle; }
+.palette i { width: 14px; height: 14px; border: 1px solid var(--line); }
+.swatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px; }
+.swatches input, .extra input { width: 100%; height: 48px; padding: 3px; cursor: pointer; }
+.extra { display: inline-flex; gap: 4px; align-items: center; }
+.extra input { width: 56px; }
+.id-preview { border: 1px solid var(--line); border-radius: 18px; padding: 24px; display: grid; gap: 10px; justify-items: start; }
+.id-preview img { max-height: 70px; max-width: 220px; }
+.id-preview h3 { font-size: 30px; margin: 0; }
+.id-preview p { margin: 0; }
+.id-preview i { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .15); }
+.rowad .swatches input[type="color"] { width: 100%; height: 48px; }
+.rowad .swatches bdi { text-align: end; }

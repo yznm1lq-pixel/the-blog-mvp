@@ -6,7 +6,8 @@ import type { Roles } from "./types";
 
 export type Identity = {
   /** ألوان الصفحات غير رواد. غيابها يعني ألوان رواد الثابتة */
-  colors?: { primary: string; secondary: string }; name: string; handle: string; hashtag: string; font: string; logo: string; logoLight: string };
+  colors?: { primary: string; secondary: string; accent?: string; ink?: string; bg?: string };
+  bodyFont?: string; fonts?: { id: string; name: string }[]; extra?: string[]; name: string; handle: string; hashtag: string; font: string; logo: string; logoLight: string };
 export type Kind = "image" | "slides";
 export type Content = { kind: Kind; tag: string; title: string; body: string; closing: string; presenter: string; bio: string; event: string; date: string; time: string; place: string; photo: string; cover: string; host: string; hostBio: string; hostPhoto: string; program: string; programLogo: string; stations: string };
 

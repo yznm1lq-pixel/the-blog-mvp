@@ -18,7 +18,8 @@ import { upcoming } from "@/lib/occasions";
 import { caption } from "@/lib/caption";
 import { cutout } from "@/lib/cutout";
 import { SIZES, type Design } from "@/lib/design";
-import { FONTS } from "@/lib/fonts";
+import { IdentityBuilder } from "@/components/identity";
+import { loadOwnFonts } from "@/lib/identity";
 import { applyMarks, loadLogos, logoId as newLogoId, MAX_ON_PAGE, storeLogos, type Marks, type SavedLogo } from "@/lib/logos";
 import { loadImage, mediaData, saveImage } from "@/lib/media";
 import { buildRowad, CATS, TEMPLATES, type Cat, type Content, type Identity, type Kind } from "@/lib/rowad";
@@ -91,6 +92,12 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
     try { localStorage.setItem(keys.state, JSON.stringify(state)); } catch { setStatus("مساحة المتصفح ممتلئة، فلن يُحفظ آخر تعديل."); }
   }, [state, keys.state]);
 
+  // خطوط الجهة تُحمّل قبل رسم التصاميم
+  const ownFonts = state?.identity.fonts?.map((f) => f.id).join() ?? "";
+  useEffect(() => {
+    if (ownFonts) loadOwnFonts(ownFonts.split(",").map((id) => ({ id }))).then((fresh) => fresh && setRound((r) => r + 1));
+  }, [ownFonts]);
+
   // أي تغيير في الشعارات ينعكس فوراً على التصاميم المفتوحة
   const sig = state ? JSON.stringify([state.marks, state.marks.selected.map((id) => logos.find((l) => l.id === id)?.src)]) : "";
   useEffect(() => {
@@ -140,7 +147,7 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
     }
   }
   const shownIds = marks.selected.filter((id) => logos.some((l) => l.id === id));
-  const brand = { ...defaultBrand(), name: who.name, handle: who.handle, tagline: who.hashtag, logo: logoData, roles, palette: [roles.primary, roles.secondary, "#ffffff", roles.ink], headFont: who.font, bodyFont: who.font };
+  const brand = { ...defaultBrand(), name: who.name, handle: who.handle, tagline: who.hashtag, logo: logoData, roles, palette: [roles.primary, roles.secondary, "#ffffff", roles.ink], headFont: who.font, bodyFont: who.bodyFont ?? who.font };
 
   async function uploadLogo(key: "logo" | "logoLight", file?: File) {
     if (!file) return;
@@ -205,9 +212,6 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
   const shown = logos.filter((l) => shownIds.includes(l.id));
   const source = hash(JSON.stringify([c, who, marks, shown.map((l) => l.src)]));
 
-  const colorField = (label: string, key: "primary" | "secondary") => (
-    <label className="field">{label}<input type="color" value={who.colors![key]} onChange={(e) => identity({ colors: { ...who.colors!, [key]: e.target.value } })} /></label>
-  );
   const sizes = [["0.75", "صغير"], ["1", "متوازن"], ["1.3", "كبير"]] as const;
   const sizeSelect = (label: string, value: number, set: (v: number) => void) => (
     <label className="field">{label}<select value={String(value)} onChange={(e) => set(Number(e.target.value))}>{sizes.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
@@ -276,7 +280,7 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
     { id: "occasions", tone: "cobalt", title: "المناسبات", text: soon ? `الجاية: ${soon.name}` : "مواسم السنة جاهزة لك." },
     { id: "team", tone: "violet", title: "الفريق", text: session.manager ? "ادعُ أعضاءك وحدد أدوارهم." : "شوف من معك." },
     ...(templates ? [{ id: "archive", tone: "pink", title: "أرشيفي", text: archive.length ? `تصاميمك المحفوظة: ${archive.length}` : "تصاميمك المحفوظة ترجع لها." }] : []),
-    { id: "identity", tone: "violet", title: "الهوية", text: "شعارك وخطك واسمك." },
+    { id: "identity", tone: "violet", title: "الهوية", text: "شعارك وخطوطك وألوانك." },
     { id: "logos", tone: "pink", title: "الشعارات المحفوظة", text: logos.length ? `محفوظ: ${logos.length}` : "شعارات الشركاء والبرامج." },
     { id: "write", tone: "violet", title: "المحبرة", text: drafts.length ? `نصوصك: ${drafts.length}` : "من الفكرة لنص جاهز للتصميم." },
     { id: "track", tone: "cobalt", title: "المسار", text: "اسحب كل مادة لمرحلتها." },
@@ -389,10 +393,9 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
           <label className="field">اسم الجهة<input value={who.name} onChange={(e) => identity({ name: e.target.value })} /></label>
           <label className="field">الحساب<input dir="ltr" value={who.handle} onChange={(e) => identity({ handle: e.target.value })} /></label>
           <label className="field">الوسم<input value={who.hashtag} onChange={(e) => identity({ hashtag: e.target.value })} /></label>
-          <label className="field">الخط<select value={who.font} onChange={(e) => identity({ font: e.target.value })}>{FONTS.map((f) => <option key={f}>{f}</option>)}</select></label>
         </div>
-          {who.colors && <div className="fields">{colorField("اللون الأساسي (غامق)", "primary")}{colorField("اللون الثاني", "secondary")}</div>}
-          <button className="btn small" style={{ justifySelf: "start" }} onClick={() => identity({ ...SPACES[space].identity })}>{space === "rowad" ? "هوية أكاديمية رواد" : "أعد الهوية المبدئية"}</button>
+        <IdentityBuilder who={who} change={identity} />
+          <button className="btn small" style={{ justifySelf: "start" }} onClick={() => identity({ bodyFont: undefined, extra: undefined, ...SPACES[space].identity })}>{space === "rowad" ? "هوية أكاديمية رواد" : "أعد الهوية المبدئية"}</button>
           <p role="status" className="muted">{status}</p>
         </section>
       )}
