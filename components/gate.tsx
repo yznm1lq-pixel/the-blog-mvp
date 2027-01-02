@@ -1,10 +1,9 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
-import { merge } from "@/lib/merge";
 import { setMediaStudio } from "@/lib/media";
 import { define, SPACES, spaceKeys, type SpaceId } from "@/lib/spaces";
-import { claim, forget, isMember, markSync, pull, push, snapshot } from "@/lib/studio-cloud";
+import { claim, forget, isMember, markSync, pull, push, readSync, snapshot } from "@/lib/studio-cloud";
 import { supabase } from "@/lib/supabase";
 
 const EXPLAIN: Record<string, string> = {
@@ -51,7 +50,7 @@ export function Gate({ space, children }: { space: SpaceId; children: (session: 
         define(space, row?.name ?? "صفحتك");
         setMe({ userId: user.id, mode: row?.mode === "personal" ? "personal" : "team", manager: mine.data?.role === "manager", name: mine.data?.name || (user.email ?? "").split("@")[0], team: (names.data as string[] | null) ?? [] });
         version.current = got.version;
-        last.current = got.version && !got.merged ? snapshot(space) : "";
+        last.current = got.base;
         if (live) setStep("ready");
       } catch {
         if (live) setStep("error");
@@ -65,30 +64,24 @@ export function Gate({ space, children }: { space: SpaceId; children: (session: 
     if (step !== "ready") return;
     let busy: Promise<boolean> | null = null, stopped = false;
     const save = async () => {
+      // تبويب آخر قد يكون رفع بعدنا
+      const sync = readSync(space);
+      if (sync?.base !== undefined) { version.current = sync.version; last.current = sync.base; }
       const body = snapshot(space);
       // تخزين ممسوح (خروج من تبويب آخر مثلاً) لا يُرفع فوق المحفوظ
       if (body === last.current || stopped || !localStorage.getItem(spaceKeys(space).state)) return true;
       setSaved("يحفظ…");
-      markSync(space, version.current, true);
       try {
         const next = await push(space, body, version.current);
         if (next === null) {
           // سبقنا زميل: ندمج تعديلنا فوق نسخته ثم نرفع في الدورة الجاية
-          const mine = JSON.parse(body), base = JSON.parse(last.current || "{}");
-          markSync(space, version.current, false);
           const got = await pull(space);
-          const theirs = snapshot(space);
-          const merged = merge(base, mine, JSON.parse(theirs)) as Record<string, unknown>;
-          const keys = spaceKeys(space);
-          for (const part of ["state", "logos", "wordmark"] as const) {
-            if (merged[part] !== undefined) localStorage.setItem(keys[part], JSON.stringify(merged[part]));
-          }
-          version.current = got.version; last.current = theirs; markSync(space, got.version, true);
+          version.current = got.version; last.current = got.base;
           setGeneration((g) => g + 1);
           setSaved("دمجنا تعديلك مع تعديل زميلك");
           return false;
         }
-        version.current = next; last.current = body; markSync(space, next, false); setSaved("محفوظ");
+        version.current = next; last.current = body; markSync(space, next, body); setSaved("محفوظ");
         return true;
       } catch {
         setSaved("تعذّر الحفظ، نعيد المحاولة");
@@ -98,12 +91,16 @@ export function Gate({ space, children }: { space: SpaceId; children: (session: 
     flush.current = () => (busy ??= save().finally(() => { busy = null; }));
     const timer = setInterval(() => flush.current(), 3000);
     const hide = () => { if (document.visibilityState === "hidden") flush.current(); };
+    // تعديل من تبويب آخر: نعيد القراءة حتى لا نكتب فوقه بنسخة قديمة
+    const other = (e: StorageEvent) => { if (e.key === spaceKeys(space).state && e.newValue) setGeneration((g) => g + 1); };
     document.addEventListener("visibilitychange", hide);
-    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", hide); };
+    window.addEventListener("storage", other);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", hide); window.removeEventListener("storage", other); };
   }, [step, space]);
 
   async function signOut() {
-    const ok = await flush.current();
+    // مرتين: الأولى قد تكون رفعة بدأت قبل آخر تعديل
+    const ok = (await flush.current()) && (await flush.current());
     if (!ok && !confirm("آخر تعديل لم يُحفظ. تخرج مع ذلك؟")) return;
     await supabase.auth.signOut();
     forget();

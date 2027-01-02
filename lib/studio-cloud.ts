@@ -2,6 +2,7 @@
 
 // حفظ الصفحة الخاصة في قاعدة البيانات. المتصفح نسخة عمل، والقاعدة هي المرجع.
 import { mediaData, put, localMedia } from "./media";
+import { reconcile, type Sync } from "./reconcile";
 import { spaceKeys, type SpaceId } from "./spaces";
 import { supabase } from "./supabase";
 
@@ -10,7 +11,12 @@ type Bundle = Partial<Record<(typeof PARTS)[number], unknown>>;
 
 const read = (key: string) => { try { return JSON.parse(localStorage.getItem(key) ?? "null") ?? undefined; } catch { return undefined; } };
 export const snapshot = (id: SpaceId) => JSON.stringify(Object.fromEntries(PARTS.map((p) => [p, read(spaceKeys(id)[p])])));
-export const markSync = (id: SpaceId, version: number, dirty: boolean) => localStorage.setItem(spaceKeys(id).sync, JSON.stringify({ version, dirty }));
+export const readSync = (id: SpaceId) => read(spaceKeys(id).sync) as Sync | undefined;
+/** base: آخر نسخة اتفقنا فيها مع القاعدة. أي فرق عنها في المتصفح تعديل ينتظر الرفع */
+export function markSync(id: SpaceId, version: number, base: string) {
+  try { localStorage.setItem(spaceKeys(id).sync, JSON.stringify({ version, base })); }
+  catch { localStorage.setItem(spaceKeys(id).sync, JSON.stringify({ version, dirty: true })); }
+}
 
 export async function isMember(id: SpaceId) {
   const { data, error } = await supabase.from("studio_members").select("slug").eq("slug", id).maybeSingle();
@@ -23,27 +29,26 @@ export async function claim(id: SpaceId, code: string) {
   return data === true;
 }
 
-/** يجلب النسخة المحفوظة إلى المتصفح. تعديل لم يُرفع على النسخة نفسها يبقى.
-    merged: شعارات كانت على هذا الجهاز قبل أول مزامنة وتنتظر الرفع */
-export async function pull(id: SpaceId): Promise<{ version: number; merged: boolean }> {
-  let merged = false;
+/** يجلب النسخة المحفوظة ويدمجها مع تعديلات المتصفح التي لم تُرفع */
+export async function pull(id: SpaceId): Promise<{ version: number; base: string }> {
   const { data, error } = await supabase.from("studio_states").select("data,version").eq("slug", id).maybeSingle();
   if (error) throw error;
-  if (!data) return { version: 0, merged };
-  const local = read(spaceKeys(id).sync) as { version: number; dirty: boolean } | undefined;
-  if (!(local?.dirty && local.version === data.version)) {
-    const mine = local ? [] : ((read(spaceKeys(id).logos) as { id: string }[] | undefined) ?? []);
-    for (const p of PARTS) {
-      const v = (data.data as Bundle)[p];
-      if (v === undefined) localStorage.removeItem(spaceKeys(id)[p]);
-      else localStorage.setItem(spaceKeys(id)[p], JSON.stringify(v));
-    }
-    const theirs = ((data.data as Bundle).logos as { id: string }[] | undefined) ?? [];
-    const extra = mine.filter((l) => !theirs.some((t) => t.id === l.id));
-    if (extra.length) { localStorage.setItem(spaceKeys(id).logos, JSON.stringify([...theirs, ...extra])); merged = true; }
-    markSync(id, data.version, false);
+  if (!data) return { version: 0, base: "" };
+  const bundle = data.data as Bundle;
+  const base = JSON.stringify(Object.fromEntries(PARTS.map((p) => [p, bundle[p]])));
+  const sync = readSync(id);
+  // شعارات كانت على هذا الجهاز قبل أول مزامنة
+  const mine = sync ? [] : ((read(spaceKeys(id).logos) as { id: string }[] | undefined) ?? []);
+  const next = JSON.parse(reconcile(sync, snapshot(id), base, data.version)) as Bundle;
+  const theirs = (next.logos as { id: string }[] | undefined) ?? [];
+  const extra = mine.filter((l) => !theirs.some((t) => t.id === l.id));
+  if (extra.length) next.logos = [...theirs, ...extra];
+  for (const p of PARTS) {
+    if (next[p] === undefined) localStorage.removeItem(spaceKeys(id)[p]);
+    else localStorage.setItem(spaceKeys(id)[p], JSON.stringify(next[p]));
   }
-  return { version: data.version, merged };
+  markSync(id, data.version, base);
+  return { version: data.version, base };
 }
 
 let uploaded: Set<string> | undefined, fontSize = 0;

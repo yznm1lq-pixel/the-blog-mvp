@@ -2,7 +2,8 @@
 type Json = unknown;
 type Item = { id: string };
 
-const same = (a: Json, b: Json) => JSON.stringify(a) === JSON.stringify(b);
+const sorted = (_: string, v: Json) => (isObject(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v);
+const same = (a: Json, b: Json) => JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
 const isObject = (v: Json): v is Record<string, Json> => !!v && typeof v === "object" && !Array.isArray(v);
 const isList = (v: Json): v is Item[] => Array.isArray(v) && v.every((x) => isObject(x) && typeof x.id === "string");
 

@@ -118,7 +118,14 @@ export function Board({ plan, ideas, occasions, today, addIdea, write }: { plan:
             </li>
           ))}
         </ul>
-        {!ideas.length && <p className="muted">البنك فاضي. أول فكرة عليك.</p>}
+        {plan.some((p) => p.status === "idea") && (
+          <ul>
+            {plan.filter((p) => p.status === "idea").slice(-3).map((p) => (
+              <li key={p.id}><div><strong>{p.title}</strong><span>على المسار، {short(p.date)}</span></div><a className="btn small" href="#track">افتحها</a></li>
+            ))}
+          </ul>
+        )}
+        {!ideas.length && !plan.some((p) => p.status === "idea") && <p className="muted">البنك فاضي. أول فكرة عليك.</p>}
       </section>
     </div>
   );

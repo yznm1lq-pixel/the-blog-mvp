@@ -367,7 +367,7 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
       )}
 
       {panel("calendar", <Calendar plan={plan} occasions={own} today={today} team={solo ? [] : session.team} manager={session.manager} change={(next) => setState((s) => s && { ...s, plan: next })} />)}
-      {panel("ideas", <Ideas list={ideas} drafts={drafts} by={session.name} write={writeIdea} change={(next) => setState((s) => s && { ...s, ideas: next })} plan={planIdea} />)}
+      {panel("ideas", <Ideas onTrack={plan.filter((p) => p.status === "idea")} list={ideas} drafts={drafts} by={session.name} write={writeIdea} change={(next) => setState((s) => s && { ...s, ideas: next })} plan={planIdea} />)}
       {panel("occasions", <Occasions today={today} add={addPlan} space={space} own={own} change={(next) => setState((s) => s && { ...s, occasions: next })} />)}
       {panel("team", <><People space={space} /><Team space={space} manager={session.manager} org={who.name} /></>)}
       {view === "write" && (
