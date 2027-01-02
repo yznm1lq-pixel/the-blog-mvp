@@ -103,7 +103,38 @@ export function Settings({ space, session }: { space: SpaceId; session: Session 
       </div>
       <p className="muted">{session.mode === "team" ? "الفريق يتسع لخمسة أشخاص مع المدير." : "لك وحدك، بدون دعوات ولا إسناد."}</p>
       <p role="status">{msg}</p>
-      <p className="muted">دخولك: <bdi>{session.email}</bdi></p>
+      <ChangePassword email={session.email} />
     </>
+  );
+}
+
+/** يغيّرها صاحبها وهو داخل، بدون رسالة بريد */
+function ChangePassword({ email }: { email: string }) {
+  const [password, setPassword] = useState("");
+  const [show, setShow] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true); setMsg("");
+    const { error } = await supabase.auth.updateUser({ password });
+    setBusy(false);
+    if (!error) { setPassword(""); return setMsg("تغيّرت كلمة المرور. استخدم الجديدة في دخولك الجاي."); }
+    if (error.code === "same_password") return setMsg("هذي نفس كلمتك الحالية. اختر غيرها.");
+    if (error.code === "weak_password") return setMsg("كلمة المرور ضعيفة. طوّلها شوي أو اخلط حروف وأرقام.");
+    if (error.code === "reauthentication_needed") return setMsg("سجّل خروج ثم ادخل من جديد، وبعدها غيّرها.");
+    setMsg("ما تغيّرت كلمة المرور. جرّب مرة ثانية.");
+  }
+  return (
+    <form className="stack" onSubmit={save}>
+      <h2>كلمة المرور</h2>
+      <p className="muted">حسابك: <bdi>{email}</bdi></p>
+      <input type="email" autoComplete="username" value={email} readOnly hidden />
+      <label className="field">كلمة المرور الجديدة<input type={show ? "text" : "password"} dir="ltr" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => { setPassword(e.target.value); setMsg(""); }} /></label>
+      <label className="check"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} />أظهرها</label>
+      <p className="muted">٨ خانات على الأقل.</p>
+      <button className="btn primary" disabled={busy} style={{ justifySelf: "start" }}>غيّر كلمة المرور</button>
+      <p role="status">{msg}</p>
+    </form>
   );
 }
