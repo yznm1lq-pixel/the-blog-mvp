@@ -41,8 +41,8 @@ export default function ComingSoon() {
       </ul>
 
       <section className="mn-early" id="early">
-        <h2>احجز مكانك بدري</h2>
-        <p>سجّل بياناتك، ونفتح لك التجربة قبل الإطلاق.</p>
+        <h2>التجربة المسبقة</h2>
+        <p>احجز مكانك، ونفتح لك التجربة قبل الإطلاق.</p>
         <EarlyAccess />
       </section>
 

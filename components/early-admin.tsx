@@ -3,6 +3,7 @@
 // طلبات التجربة المسبقة: تواصل، تصنيف، ونقل إلى حساب خاص
 import { useState } from "react";
 import { day } from "@/components/requests";
+import { hello, invite } from "@/lib/messages";
 import { supabase } from "@/lib/supabase";
 import { download, workbook } from "@/lib/xlsx";
 
@@ -31,10 +32,9 @@ export function EarlyList({ list, joined, reload }: { list: Early[]; joined: (em
     setLinks((v) => ({ ...v, [p.id]: `${location.origin}/private?invite=${data}` }));
     await reload();
   }
-  const invite = (p: Early) => `أهلاً ${p.name}،\nفتحنا لك تجربة الحساب الخاص في المدونة.\nافتح الرابط، واختر «حساب جديد» وسجّل بنفس بريدك (${p.email}):\n${links[p.id]}`;
-  const hello = (p: Early) => `أهلاً ${p.name}، معك فريق المدونة بخصوص طلبك للتجربة المسبقة.`;
-  const mail = (p: Early) => `mailto:${p.email}?subject=${encodeURIComponent("تجربتك المسبقة في المدونة")}&body=${encodeURIComponent(links[p.id] ? invite(p) : hello(p))}`;
-  const whatsapp = (p: Early) => `https://wa.me/${p.phone.slice(1)}?text=${encodeURIComponent(links[p.id] ? invite(p) : hello(p))}`;
+  const text = (p: Early) => (links[p.id] ? invite(p, links[p.id]) : hello(p));
+  const mail = (p: Early) => `mailto:${p.email}?subject=${encodeURIComponent("تجربتك المسبقة في المدونة")}&body=${encodeURIComponent(text(p))}`;
+  const whatsapp = (p: Early) => `https://wa.me/${p.phone.slice(1)}?text=${encodeURIComponent(text(p))}`;
 
   async function excel() {
     const rows = [["الاسم", "الجوال", "البريد", "أنت مين", "وش يتعبه", "ملاحظة", "المرحلة", "التاريخ"],
@@ -75,6 +75,11 @@ export function EarlyList({ list, joined, reload }: { list: Early[]; joined: (em
               <button className="btn small" onClick={() => navigator.clipboard.writeText(links[p.id]).then(() => setMsg("انتسخ الرابط."))}>انسخ</button>
             </div>
           )}
+          <details>
+            <summary>{links[p.id] ? "معاينة رسالة الدعوة" : "معاينة رسالة الترحيب"}</summary>
+            <p className="message">{text(p)}</p>
+            <button className="btn small" onClick={() => navigator.clipboard.writeText(text(p)).then(() => setMsg("انتسخت الرسالة."))}>انسخ الرسالة</button>
+          </details>
           <select aria-label="المرحلة" value={stage(p)} onChange={(e) => mark(p, e.target.value)}>{STAGES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         </li>
       ))}</ul>

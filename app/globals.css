@@ -750,3 +750,6 @@ body { font-size: 17px; }
 .pick input:checked + span { background: var(--on); color: #fff; }
 .pick input:focus-visible + span { outline: 3px solid var(--on); outline-offset: 2px; }
 .small-print { font-size: 13px; color: var(--on); margin: 0; }
+.mn-open { justify-self: start; }
+.mn-early .btn.ghost-back { background: transparent; color: var(--on); }
+.message { white-space: pre-wrap; overflow-wrap: anywhere; }
