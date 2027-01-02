@@ -561,27 +561,28 @@ const scrapPlus: Make = (c, b) => {
 };
 
 /* ───── أرشيف: دفتر قصاصات ومجلة مستقلة ───── */
-const AINK = "#27231e", BRICK = "#94452f", MOSS = "#2f5444", SLATE = "#55677a";
+// ألوان هوية رواد بأدوارها، فتتبدل في الصفحات ذات الهوية الأخرى
+const AINK = "#0b111f", BRICK = "primary", MOSS = "primary", SLATE = "fg";
 const art = (name: string) => `/rowad/archive/${name}`;
 /** ورق ممزق أو قصاصة جريدة أو شريط */
 const scrapOf = (name: string, x: number, y: number, w: number, h: number, rot = 0, o: O = {}) => pic(art(name), x, y, w, h, { stretch: true, rot, ...o });
 const strip = (x: number, y: number, rot: number, w = 190) => scrapOf("tape.png", x, y, w, 56, rot);
-const serif = (t: string, x: number, y: number, w: number, h: number, size: number, o: O = {}) => text(t, x, y, w, h, size, { font: "serif", weight: 700, fill: AINK, lh: 1.4, ...o });
-const prose = (t: string, x: number, y: number, w: number, h: number, size: number, o: O = {}) => serif(t, x, y, w, h, size, { weight: 400, lh: 1.75, ...o });
+const serif = (t: string, x: number, y: number, w: number, h: number, size: number, o: O = {}) => text(t, x, y, w, h, size, { font: "head", weight: 800, fill: AINK, lh: 1.4, ...o });
+const prose = (t: string, x: number, y: number, w: number, h: number, size: number, o: O = {}) => serif(t, x, y, w, h, size, { font: "body", weight: 500, lh: 1.75, ...o });
 const scribble = (t: string, x: number, y: number, w: number, h: number, size: number, rot: number, o: O = {}) => text(t, x, y, w, h, size, { font: "hand", weight: 700, fill: BRICK, rot, align: "center", lh: 1.5, ...o });
 const line = (x: number, y: number, w: number, h = 2, o: O = {}) => rect(x, y, w, h, AINK, o);
 /** صورة مطبوعة بحافة بيضاء ومعالجة أرشيفية */
 const print = (src: string, x: number, y: number, w: number, h: number, rot: number): El[] => [
-  rect(x + 8, y + 14, w, h, "#000000", { rot, opacity: 0.16 }), rect(x, y, w, h, "#f7f2e6", { rot }),
+  rect(x + 8, y + 14, w, h, "#000000", { rot, opacity: 0.16 }), rect(x, y, w, h, "#fbfdfb", { rot }),
   ...frame(src, x + 20, y + 20, w - 40, h - 40, { rot, tone: "archive" }),
 ];
 const archive: Make = (c, b) => {
   const parts = sections(c.body);
   const folio = (page: string): El[] => [line(70, 150, 940, 3), line(70, 159, 940, 1),
-    logo(830, 38, 180, 96), serif([c.tag, c.date].filter(Boolean).join("، "), 70, 100, 480, 42, 26, { weight: 400, align: "left" }),
+    logo(830, 38, 180, 96), serif([c.tag, c.date].filter(Boolean).join("، "), 70, 100, 480, 42, 26, { font: "body", weight: 500, align: "left" }),
     ...(page ? [serif(page, 500, 98, 80, 46, 30, { align: "center", fill: BRICK })] : [])];
-  const foot = (): El[] => [line(70, 1262, 940, 1), serif(b.handle, 70, 1274, 360, 40, 24, { weight: 400, align: "left" }), serif(b.hashtag, 590, 1274, 420, 40, 24, { weight: 400 })];
-  const page = (els: El[]): Page => ({ bgImage: art("paper.jpg"), bg: "#e7dec9", els });
+  const foot = (): El[] => [line(70, 1262, 940, 1), serif(b.handle, 70, 1274, 360, 40, 24, { font: "body", weight: 500, align: "left" }), serif(b.hashtag, 590, 1274, 420, 40, 24, { font: "body", weight: 700, fill: BRICK })];
+  const page = (els: El[]): Page => ({ bgImage: art("paper.jpg"), bg: "#eef3ee", els });
   const collage = (single: boolean): Page => page([
     ...folio(""),
     scrapOf("news.png", 34, 190, 470, single ? 470 : 650, -6),

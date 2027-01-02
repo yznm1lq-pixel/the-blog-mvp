@@ -97,7 +97,7 @@ function archiveTone(c: CanvasRenderingContext2D, x: number, y: number, w: numbe
     c.globalCompositeOperation = mode; c.fillStyle = fill; c.globalAlpha = alpha * a; c.fillRect(x, y, w, h);
   };
   layer("saturation", "#808080", 0.85);
-  layer("multiply", "#eadbb8", 0.9);
+  layer("multiply", "#e0eee5", 0.9);
   layer("soft-light", c.createPattern(grainTile(), "repeat")!, 0.45);
   c.globalCompositeOperation = "source-over"; c.globalAlpha = alpha;
 }

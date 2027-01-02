@@ -17,10 +17,10 @@ def paper(w, h, color, grain=20, fibers=900, mottle=4):
     d = ImageDraw.Draw(base, "RGBA")
     for _ in range(fibers):
         x, y = random.randrange(w), random.randrange(h)
-        d.line([x, y, x + random.randint(-9, 9), y + random.randint(-4, 4)], fill=(80, 65, 40, random.randint(25, 70)), width=1)
+        d.line([x, y, x + random.randint(-9, 9), y + random.randint(-4, 4)], fill=(50, 75, 62, random.randint(25, 70)), width=1)
     for _ in range(fibers // 3):
         x, y = random.randrange(w), random.randrange(h)
-        d.point((x, y), fill=(50, 40, 25, 150))
+        d.point((x, y), fill=(25, 45, 36, 140))
     return base
 
 def edge(a, b, step=14, jitter=9):
@@ -42,7 +42,7 @@ def torn(img, m=22):
     mask = Image.new("L", (w, h), 0)
     ImageDraw.Draw(mask).polygon(poly, fill=255)
     shadow = ImageChops.offset(mask, 5, 9).filter(ImageFilter.GaussianBlur(6)).point(lambda v: v * 70 // 255)
-    out = Image.new("RGBA", (w, h), (40, 30, 15, 0))
+    out = Image.new("RGBA", (w, h), (10, 30, 22, 0))
     out.putalpha(shadow)
     top = img.convert("RGBA")
     top.putalpha(mask)
@@ -51,14 +51,14 @@ def torn(img, m=22):
 def save_png(img, name):
     img.quantize(colors=96, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(OUT + name, optimize=True)
 
-paper(1080, 1350, (231, 222, 201), fibers=1800).save(OUT + "paper.jpg", quality=82)
-for name, color in (("cream", (244, 238, 222)), ("kraft", (196, 170, 128)), ("olive", (174, 176, 142))):
+paper(1080, 1350, (238, 242, 237), fibers=1500).save(OUT + "paper.jpg", quality=82)
+for name, color in (("cream", (251, 253, 250)), ("kraft", (205, 234, 220)), ("olive", (137, 212, 180))):
     save_png(torn(paper(900, 640, color, fibers=600)), f"scrap-{name}.png")
 
 # قصاصة جريدة: أعمدة وعناوين مرسومة كخطوط، بلا كلمات حقيقية
-news = paper(600, 820, (220, 212, 192), fibers=500)
+news = paper(600, 820, (228, 232, 225), fibers=500)
 d = ImageDraw.Draw(news)
-ink = (66, 60, 50)
+ink = (36, 48, 52)
 def words(x, y, width, height, gap=5):
     at = x + width
     while at > x + 6:
@@ -83,10 +83,10 @@ for col in range(3):
         words(x, y, 164 if random.random() > 0.12 else random.randint(60, 130), 7)
         y += 16
     if col:
-        d.line([x - 8, 156, x - 8, 780], fill=(120, 110, 95), width=1)
+        d.line([x - 8, 156, x - 8, 780], fill=(95, 115, 108), width=1)
 save_png(torn(news), "news.png")
 
-tape = paper(300, 84, (205, 188, 140), grain=26, fibers=160).convert("RGBA")
+tape = paper(300, 84, (130, 214, 178), grain=26, fibers=160).convert("RGBA")
 mask = Image.new("L", tape.size, 0)
 ImageDraw.Draw(mask).polygon(edge((12, 6), (288, 6), 30, 2) + edge((290, 6), (290, 78), 8, 7) + edge((288, 78), (12, 78), 30, 2) + edge((10, 78), (10, 6), 8, 7), fill=175)
 tape.putalpha(mask)
