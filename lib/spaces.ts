@@ -3,20 +3,26 @@ import { ROLES, ROWAD, type Identity } from "./rowad.ts";
 import type { Roles } from "./types";
 import { mix, on } from "./color.ts";
 
-export type SpaceId = "rowad" | "maz" | "yazan";
+export type SpaceId = string;
 /** templates: false تعني أن قوالب هذه الصفحة تُبنى لصاحبها عند الطلب */
 export type Space = { id: SpaceId; name: string; identity: Identity; program: string; templates: boolean };
 
 const plain = (name: string, primary: string, secondary: string): Identity =>
   ({ name, handle: "", hashtag: "", font: "Changa", logo: "logo", logoLight: "logo", colors: { primary, secondary } });
 
-export const SPACES: Record<SpaceId, Space> = {
+export const SPACES: Record<string, Space> = {
   rowad: { id: "rowad", name: "أكاديمية رُوّاد", identity: ROWAD, program: "رحلة ريادي", templates: true },
   // ألوان محايدة مؤقتة إلى أن تُرفع الهوية
   maz: { id: "maz", name: "MAZ ستديو", identity: plain("MAZ ستديو", "#23252b", "#c8a24a"), program: "رحلة ضيفنا", templates: false },
   yazan: { id: "yazan", name: "يزن القحطاني", identity: plain("يزن القحطاني", "#1f3047", "#c7845a"), program: "رحلة ضيفنا", templates: false },
 };
-export const isSpace = (v: string): v is SpaceId => Object.hasOwn(SPACES, v);
+/** الصفحات الثلاث الثابتة، أو صفحة أنشأها الاعتماد */
+export const isSpace = (v: string) => /^(rowad|maz|yazan|p-[a-f0-9]{8})$/.test(v);
+
+/** يسجّل صفحة جديدة باسمها من قاعدة البيانات */
+export function define(id: SpaceId, name: string): Space {
+  return (SPACES[id] ??= { id, name, identity: plain(name, "#0d0d0d", "#ff5b35"), program: "رحلة ضيفنا", templates: false });
+}
 
 export function rolesOf(who: Identity): Roles {
   const c = who.colors;

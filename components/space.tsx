@@ -4,6 +4,9 @@ import Link from "next/link";
 import type { Session } from "@/components/gate";
 import { RequestTemplate } from "@/components/requests";
 import { useCallback, useEffect, useState } from "react";
+import { Support } from "@/components/support";
+import { Archive, Calendar, Caption, Feedback, STAGES } from "@/components/tools";
+import { caption } from "@/lib/caption";
 import { StudioView } from "@/components/studio";
 import { cutout } from "@/lib/cutout";
 import { SIZES, type Design } from "@/lib/design";
@@ -11,7 +14,7 @@ import { FONTS } from "@/lib/fonts";
 import { applyMarks, loadLogos, logoId as newLogoId, MAX_ON_PAGE, storeLogos, type Marks, type SavedLogo } from "@/lib/logos";
 import { loadImage, mediaData, saveImage } from "@/lib/media";
 import { buildRowad, CATS, TEMPLATES, type Cat, type Content, type Identity, type Kind } from "@/lib/rowad";
-import { loadState, type Saved } from "@/lib/rowad-state";
+import { loadState, type Archived, type Saved } from "@/lib/rowad-state";
 import { rolesOf, SPACES, spaceKeys, type SpaceId } from "@/lib/spaces";
 import { defaultBrand } from "@/lib/seed";
 
@@ -35,8 +38,21 @@ function Greeting({ name }: { name: string }) {
   );
 }
 
+/** القسم المفتوح محفوظ في عنوان الصفحة، فيعمل زر الرجوع */
+function useView() {
+  const [view, setView] = useState("");
+  useEffect(() => {
+    const read = () => { setView(location.hash.slice(1)); window.scrollTo(0, 0); };
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
+  return view;
+}
+
 export function SpaceStudio({ space, session }: { space: SpaceId; session: Session }) {
   const keys = spaceKeys(space);
+  const view = useView();
   const [open, setOpen] = useState<Cat | null>(null);
   const [state, setState] = useState<Saved | null>(null);
   const [status, setStatus] = useState("");
@@ -109,6 +125,21 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
     } catch {
       setStatus("تعذّرت قراءة الشعار. جرّب PNG أو JPG.");
     }
+  }
+
+  const archive = state.archive ?? [], plan = state.plan ?? [];
+  function store() {
+    if (!design) return setStatus("اختر قالباً أولاً.");
+    const entry: Archived = { id: `a${Date.now().toString(36)}`, name: c.title || "بلا عنوان", cat, at: new Date().toISOString(), design };
+    setState((s) => s && { ...s, archive: [entry, ...(s.archive ?? [])].slice(0, 30) });
+    setStatus(archive.length >= 30 ? "حفظناه، وشلنا أقدم تصميم لأن الأرشيف يتسع لثلاثين." : "حفظناه في أرشيفك.");
+  }
+  function restore(a: Archived) {
+    // تصميم مستعاد لا يتبع حقول المحتوى حتى لا تتغير نسخته
+    setState((s) => s && { ...s, cat: a.cat, designs: { ...s.designs, [a.cat]: { ...a.design, manual: true } } });
+    setOpen(a.cat);
+    setRound((r) => r + 1);
+    location.hash = "design";
   }
 
   const person = async (file: File) => saveImage(await cutout(file));
@@ -192,22 +223,49 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
     </div>
   );
 
+  const templates = SPACES[space].templates;
+  const next = [...plan].filter((x) => x.status !== "published").sort((x, y) => (x.date || "9999").localeCompare(y.date || "9999"))[0];
+  const tiles = [
+    { id: "design", tone: "tomato", title: templates ? "صمّم منشور" : "قوالبك", text: templates ? "اختر النوع، اكتب، ونزّل." : "اطلب قالبك ونصممه لك." },
+    { id: "calendar", tone: "sun", title: "تقويم المحتوى", text: next ? `التالي: ${next.title} (${STAGES[next.status]})` : "رتّب وش بتنشر ومتى." },
+    ...(templates ? [{ id: "archive", tone: "lilac", title: "أرشيفي", text: archive.length ? `تصاميمك المحفوظة: ${archive.length}` : "تصاميمك المحفوظة ترجع لها." }] : []),
+    { id: "identity", tone: "sky", title: "الهوية", text: "شعارك وخطك واسمك." },
+    { id: "logos", tone: "rose", title: "الشعارات المحفوظة", text: logos.length ? `محفوظ: ${logos.length}` : "شعارات الشركاء والبرامج." },
+    { id: "feedback", tone: "leaf", title: "رأيك يهمنا", text: "قيّم التجربة وقل وش ناقصك." },
+  ];
+  const current = tiles.find((t) => t.id === view);
+  const panel = (id: string, children: React.ReactNode) => view === id && <section className="glass pad stack">{children}</section>;
+
   return (
-    <main className="rowad" style={{ "--p": roles.primary, "--ink": roles.ink, "--a": roles.secondary, "--soft": roles.soft, "--line": roles.soft, "--head": `"${who.font}"`, "--body": `"${who.font}"` } as React.CSSProperties}>
+    <main className="rowad">
       <header className="row between">
         <a className="sitename" href="/"><span className="drop" />المدونة</a>
         <div className="row">
           <span className="muted" role="status">{session.saved}</span>
-          <Link className="btn small" href={`/${space}/logo`}>الشعارات النصية</Link>
           <button className="btn small" title={session.email} onClick={session.signOut}>خروج</button>
         </div>
       </header>
 
-      <Greeting name={who.name} />
+      {current ? (
+        <div className="viewbar" style={{ "--c": `var(--${current.tone})` } as React.CSSProperties}>
+          <a className="btn small" href="#">رجوع</a>
+          <h1>{current.title}</h1>
+        </div>
+      ) : (
+        <>
+          <Greeting name={who.name} />
+          <nav className="tiles" aria-label="أقسام صفحتك">
+            {tiles.map((t) => <a key={t.id} href={`#${t.id}`} style={{ "--c": `var(--${t.tone})` } as React.CSSProperties}><b>{t.title}</b><span>{t.text}</span></a>)}
+          </nav>
+        </>
+      )}
 
-      <details className="glass pad fold">
-        <summary>الهوية</summary>
-        <div className="stack">
+      {panel("calendar", <Calendar plan={plan} change={(next) => setState((s) => s && { ...s, plan: next })} />)}
+      {panel("archive", <Archive list={archive} open={restore} remove={(id) => setState((s) => s && { ...s, archive: (s.archive ?? []).filter((x) => x.id !== id) })} />)}
+      {panel("feedback", <Feedback space={space} />)}
+
+      {view === "identity" && (
+        <section className="glass pad stack">
         <div className="two-slots">
           {logoPicker("logo", "الشعار الداكن، للخلفيات الفاتحة", false)}
           {logoPicker("logoLight", "الشعار الفاتح، للخلفيات الداكنة", true)}
@@ -220,12 +278,12 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
         </div>
           {who.colors && <div className="fields">{colorField("اللون الأساسي (غامق)", "primary")}{colorField("اللون الثاني", "secondary")}</div>}
           <button className="btn small" style={{ justifySelf: "start" }} onClick={() => identity({ ...SPACES[space].identity })}>{space === "rowad" ? "هوية أكاديمية رواد" : "أعد الهوية المبدئية"}</button>
-        </div>
-      </details>
+          <p role="status" className="muted">{status}</p>
+        </section>
+      )}
 
-      <details className="glass pad fold">
-        <summary>الشعارات المحفوظة</summary>
-        <div className="stack">
+      {view === "logos" && (
+        <section className="glass pad stack">
           <div className="row">
             <label className="btn small primary">ارفع شعاراً<input type="file" hidden accept="image/*" onChange={(e) => { saveLogo(e.target.files?.[0]); e.target.value = ""; }} /></label>
             <Link className="btn small" href={`/${space}/logo`}>صمّم شعاراً نصياً</Link>
@@ -253,47 +311,56 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
           <label className="field">جهة شعار الجهة<select value={marks.orgSide} onChange={(e) => setMarks({ orgSide: e.target.value as Marks["orgSide"] })}><option value="">حسب القالب</option><option value="right">اليمين</option><option value="left">اليسار</option></select></label>
           {sizeSelect("حجم شعار الجهة", marks.orgScale, (v) => setMarks({ orgScale: v }))}
         </div>
-        </div>
-      </details>
-
-      {SPACES[space].templates ? (
-        <>
-      <details className="glass pad fold">
-        <summary>اختر نوع المحتوى{open && <span className="chip">{CATS.find((x) => x.id === open)!.name}</span>}</summary>
-        <div className="seg cats" role="group" aria-label="قسم المحتوى">
-          {CATS.map((x) => <button key={x.id} aria-pressed={open === x.id} onClick={() => { setStatus(""); setOpen(x.id); setState((s) => s && { ...s, cat: x.id }); }}>{x.name}</button>)}
-        </div>
-      </details>
-
-      {open && (
-        <StudioView
-          key={`${cat}-${round}-${logoData.length}`}
-          brand={brand}
-          updateItem={saveDesign}
-          item={{ id: space, title: c.title, body: c.body, design }}
-          kit={{
-            choices: TEMPLATES.filter((t) => t.cat === cat),
-            build: (family, size, mode) => buildRowad(family, c, who, size, mode, marks, logos),
-            fillSlot: async (file, slot) => (slot === "pop" ? person(file) : saveImage(file)),
-            title: TITLES[cat],
-            hint: "اختر قالباً. المعاينة تتحدث مع كل ما تكتبه في الحقول.",
-            sidebar: form,
-            source,
-            logos,
-            footer: <RequestTemplate space={space} />,
-          }}
-        />
+          <p role="status" className="muted">{status}</p>
+        </section>
       )}
+
+      {view === "design" && (templates ? (
+        <>
+          <div className="seg cats" role="group" aria-label="اختر نوع المحتوى">
+            {CATS.map((x) => <button key={x.id} aria-pressed={open === x.id} onClick={() => { setStatus(""); setOpen(x.id); setState((s) => s && { ...s, cat: x.id }); }}>{x.name}</button>)}
+          </div>
+          {!open && <p className="muted" style={{ textAlign: "center" }}>اختر نوع المحتوى عشان تظهر القوالب.</p>}
+          {open && (
+            <>
+              <StudioView
+                key={`${cat}-${round}-${logoData.length}`}
+                brand={brand}
+                updateItem={saveDesign}
+                item={{ id: space, title: c.title, body: c.body, design }}
+                kit={{
+                  choices: TEMPLATES.filter((t) => t.cat === cat),
+                  build: (family, size, mode) => buildRowad(family, c, who, size, mode, marks, logos),
+                  fillSlot: async (file, slot) => (slot === "pop" ? person(file) : saveImage(file)),
+                  title: TITLES[cat],
+                  hint: "اختر قالباً. المعاينة تتحدث مع كل ما تكتبه في الحقول.",
+                  sidebar: form,
+                  source,
+                  logos,
+                  footer: <RequestTemplate space={space} />,
+                }}
+              />
+              <section className="glass pad stack">
+                <div className="row between">
+                  <h2>قبل تنشر</h2>
+                  <div className="row">
+                    <button className="btn small" onClick={store}>احفظ في أرشيفي</button>
+                    <a className="btn small" href="#calendar">أضف موعده للتقويم</a>
+                  </div>
+                </div>
+                <p role="status" className="muted">{status}</p>
+                <Caption text={caption(c, who, cat)} />
+              </section>
+            </>
+          )}
         </>
       ) : (
-        <details className="glass pad fold">
-          <summary>القوالب</summary>
-          <div className="stack">
-            <p>ما فيه قوالب بعد. صف لنا اللي تبيه ونصممه لك.</p>
-            <RequestTemplate space={space} />
-          </div>
-        </details>
-      )}
+        <section className="glass pad stack">
+          <p>ما فيه قوالب بعد. صف لنا اللي تبيه ونصممه لك.</p>
+          <RequestTemplate space={space} />
+        </section>
+      ))}
+      <Support user={session.email} />
     </main>
   );
 }

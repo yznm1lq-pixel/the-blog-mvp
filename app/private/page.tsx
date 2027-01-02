@@ -5,17 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Login } from "@/components/gate";
-import { Inbox } from "@/components/requests";
-import { isSpace, SPACES, spaceKeys, type SpaceId } from "@/lib/spaces";
-import { claim } from "@/lib/studio-cloud";
+import { Join } from "@/components/join";
+import { define, isSpace, SPACES, spaceKeys, type SpaceId } from "@/lib/spaces";
 import { supabase } from "@/lib/supabase";
 
 export default function PrivateDoor() {
   const router = useRouter();
-  const [state, setState] = useState<{ step: "loading" | "login" | "code" | "pick" | "error"; pages: SpaceId[]; admin: boolean }>({ step: "loading", pages: [], admin: false });
+  const [state, setState] = useState<{ step: "loading" | "login" | "join" | "pick" | "error"; pages: SpaceId[]; admin: boolean }>({ step: "loading", pages: [], admin: false });
   const [round, setRound] = useState(0);
-  const [code, setCode] = useState("");
-  const [msg, setMsg] = useState("");
   const again = () => { setState((s) => ({ ...s, step: "loading" })); setRound((r) => r + 1); };
 
   useEffect(() => {
@@ -27,25 +24,19 @@ export default function PrivateDoor() {
       if (!live) return;
       if (error) return setState({ step: "error", pages: [], admin: false });
       const slugs = data.map((r) => r.slug as string);
-      const pages = (Object.keys(SPACES) as SpaceId[]).filter((id) => slugs.includes(id));
+      const pages = slugs.filter(isSpace);
       const admin = slugs.includes("admin");
       if (pages.length === 1 && !admin) return router.replace(`/${pages[0]}`);
-      setState({ step: pages.length || admin ? "pick" : "code", pages: pages.filter(isSpace), admin });
+      if (pages.length) {
+        const { data: rows } = await supabase.from("studio_spaces").select("slug,name").in("slug", pages);
+        rows?.forEach((r) => define(r.slug, r.name));
+        if (!live) return;
+      }
+      setState({ step: pages.length || admin ? "pick" : "join", pages, admin });
     })();
     return () => { live = false; };
   }, [round, router]);
 
-  /** الرمز يخص صفحة واحدة، فنجرّبه عليها كلها بدل أن نسأل المستخدم */
-  async function activate(e: React.FormEvent) {
-    e.preventDefault();
-    setMsg("");
-    try {
-      for (const id of Object.keys(SPACES) as SpaceId[]) if (await claim(id, code)) return router.replace(`/${id}`);
-      setMsg("الرمز غير صحيح أو استُخدم من قبل.");
-    } catch {
-      setMsg("تعذّر التحقق. جرّب مرة ثانية.");
-    }
-  }
   async function signOut() {
     await supabase.auth.signOut();
     for (const id of state.pages) {
@@ -57,27 +48,20 @@ export default function PrivateDoor() {
 
   if (state.step === "loading") return <div className="boot" role="status">لحظة…</div>;
   return (
-    <main className={`rowad${state.admin ? "" : " gate"}`}>
+    <main className="rowad gate">
       <header className="stack">
         <Link className="sitename" href="/" style={{ justifyContent: "center" }}><span className="drop" />المدونة</Link>
         <h1 style={{ textAlign: "center" }}>حساب خاص</h1>
       </header>
       {state.step === "login" && <Login path="/private" done={again} />}
-      {state.step === "code" && (
-        <form className="glass pad stack" onSubmit={activate}>
-          <p>أدخل رمز التفعيل مرة واحدة فقط، وبعدها تدخل مباشرة.</p>
-          <label className="field">رمز التفعيل<input dir="ltr" required value={code} autoComplete="one-time-code" onChange={(e) => setCode(e.target.value)} /></label>
-          <button className="btn primary">فعّل</button>
-          <p role="status">{msg}</p>
-        </form>
-      )}
+      {state.step === "join" && <Join done={again} />}
       {state.step === "pick" && (
         <nav className="doors" aria-label="صفحاتك">
-          {state.pages.map((id) => <Link key={id} className="glass pad" href={`/${id}`}>{SPACES[id].name}</Link>)}
+          {state.pages.map((id) => <Link key={id} className="glass pad" href={`/${id}`}>{SPACES[id]?.name ?? id}</Link>)}
+          {state.admin && <Link className="glass pad admin-door" href="/admin">لوحة الإدارة</Link>}
         </nav>
       )}
       {state.step === "error" && <div className="glass pad stack"><p>تعذّر الوصول إلى حسابك.</p><button className="btn primary" onClick={again}>أعد المحاولة</button></div>}
-      {state.admin && <Inbox />}
       {state.step !== "login" && <button className="btn small" style={{ justifySelf: "center" }} onClick={signOut}>تسجيل الخروج</button>}
     </main>
   );

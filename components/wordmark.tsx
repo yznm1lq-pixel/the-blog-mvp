@@ -226,12 +226,12 @@ export function Wordmark({ space, session }: { space: SpaceId; session: Session 
   );
 
   return (
-    <main className="rowad" style={{ "--p": roles.primary, "--ink": roles.ink, "--a": roles.secondary, "--soft": roles.soft, "--line": roles.soft, "--head": '"Changa"', "--body": '"Changa"' } as React.CSSProperties}>
+    <main className="rowad">
       <header className="row between">
         <a className="sitename" href="/"><span className="drop" />المدونة</a>
         <div className="row">
           <span className="muted" role="status">{session.saved}</span>
-          <Link className="btn small" href={`/${space}`}>مصمم الشرائح</Link>
+          <Link className="btn small" href={`/${space}#logos`}>رجوع</Link>
         </div>
       </header>
       <section className="glass pad stack">

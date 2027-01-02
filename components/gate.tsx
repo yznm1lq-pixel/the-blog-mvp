@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { setMediaStudio } from "@/lib/media";
-import { SPACES, spaceKeys, type SpaceId } from "@/lib/spaces";
+import { define, SPACES, spaceKeys, type SpaceId } from "@/lib/spaces";
 import { claim, forget, isMember, markSync, pull, push, snapshot } from "@/lib/studio-cloud";
 import { supabase } from "@/lib/supabase";
 
@@ -34,6 +34,8 @@ export function Gate({ space, children }: { space: SpaceId; children: (session: 
         if (!user) return live && setStep("login");
         setEmail(user.email ?? "");
         if (!(await isMember(space))) return live && setStep("code");
+        const { data: row } = await supabase.from("studio_spaces").select("name").eq("slug", space).maybeSingle();
+        define(space, row?.name ?? "صفحتك");
         setMediaStudio(space);
         const got = await pull(space);
         version.current = got.version;
@@ -87,7 +89,7 @@ export function Gate({ space, children }: { space: SpaceId; children: (session: 
   if (step === "loading") return <div className="boot" role="status">لحظة…</div>;
   return (
     <main className="rowad gate">
-      <header><h1>حساب خاص</h1><p className="muted">{SPACES[space].name}</p></header>
+      <header><h1>حساب خاص</h1><p className="muted">{SPACES[space]?.name}</p></header>
       {step === "login" && <Login path={`/${space}`} done={() => { setStep("loading"); setRound((r) => r + 1); }} />}
       {step === "code" && <Code space={space} email={email} done={() => { setStep("loading"); setRound((r) => r + 1); }} out={signOut} />}
       {step === "error" && (

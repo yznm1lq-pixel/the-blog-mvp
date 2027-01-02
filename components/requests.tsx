@@ -1,14 +1,14 @@
 "use client";
 
-// طلبات القوالب: العضو يرسلها، وصاحب المنصة يراها ويحدد حالتها
+// طلبات القوالب: العضو يرسلها ويتابع حالتها، وصاحب المنصة يديرها من /admin
 import { useCallback, useEffect, useState } from "react";
 import { mediaData, saveImage } from "@/lib/media";
 import { SPACES, type SpaceId } from "@/lib/spaces";
 import { supabase } from "@/lib/supabase";
 
-const STATUS = { new: "وصلنا", doing: "نشتغل عليه", done: "جاهز" } as const;
-type Row = { id: string; slug: SpaceId; email: string; message: string; image?: string | null; status: keyof typeof STATUS; created_at: string };
-const day = (s: string) => new Date(s).toLocaleDateString("ar-SA-u-nu-latn-ca-gregory", { day: "numeric", month: "long" });
+export const STATUS = { new: "وصلنا", doing: "نشتغل عليه", done: "جاهز" } as const;
+export type Row = { id: string; slug: SpaceId; email: string; message: string; image?: string | null; status: keyof typeof STATUS; created_at: string };
+export const day = (s: string) => new Date(s).toLocaleDateString("ar-SA-u-nu-latn-ca-gregory", { day: "numeric", month: "long" });
 
 export function RequestTemplate({ space }: { space: SpaceId }) {
   const [text, setText] = useState("");
@@ -62,42 +62,5 @@ export function RequestTemplate({ space }: { space: SpaceId }) {
         </ul>
       )}
     </div>
-  );
-}
-
-/** صندوق الطلبات لصاحب المنصة */
-export function Inbox() {
-  const [rows, setRows] = useState<Row[] | null>(null);
-  const [msg, setMsg] = useState("");
-  useEffect(() => {
-    supabase.from("studio_requests").select("*").order("created_at", { ascending: false }).limit(50).then(({ data, error }) => {
-      if (error) setMsg("تعذّر جلب الطلبات. أعد تحميل الصفحة.");
-      else setRows(data as Row[]);
-    });
-  }, []);
-  async function setStatus(id: string, status: Row["status"]) {
-    const { error } = await supabase.from("studio_requests").update({ status }).eq("id", id);
-    if (error) return setMsg("تعذّر تغيير الحالة.");
-    setRows((list) => list!.map((r) => (r.id === id ? { ...r, status } : r)));
-  }
-  return (
-    <section className="glass pad stack">
-      <h2>طلبات القوالب</h2>
-      <p role="status">{msg}</p>
-      {rows && !rows.length && <p className="muted">ما وصل أي طلب بعد.</p>}
-      <ul className="ask-list">
-        {rows?.map((r) => (
-          <li key={r.id}>
-            <strong>{SPACES[r.slug].name}</strong>
-            <span>{r.message}</span>
-            {r.image && <a href={r.image} download="inspiration"><img src={r.image} alt="صورة الإلهام" className="ask-thumb" /></a>}
-            <span className="muted"><bdi>{r.email}</bdi> {day(r.created_at)}</span>
-            <select aria-label="حالة الطلب" value={r.status} style={{ width: "auto" }} onChange={(e) => setStatus(r.id, e.target.value as Row["status"])}>
-              {Object.entries(STATUS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }

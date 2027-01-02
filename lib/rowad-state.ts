@@ -4,7 +4,9 @@ import { NO_MARKS, type Marks } from "./logos.ts";
 import { SPACES, spaceKeys, type SpaceId } from "./spaces.ts";
 import { catOf, CATS, SAMPLE, SAMPLES, type Cat, type Content, type Identity } from "./rowad.ts";
 
-export type Saved = { identity: Identity; cat: Cat; contents: Record<Cat, Content>; designs: Partial<Record<Cat, Design>>; marks: Marks; sig?: string };
+export type Archived = { id: string; name: string; cat: Cat; at: string; design: Design };
+export type Planned = { id: string; title: string; date: string; status: "idea" | "design" | "ready" | "published" };
+export type Saved = { archive?: Archived[]; plan?: Planned[]; identity: Identity; cat: Cat; contents: Record<Cat, Content>; designs: Partial<Record<Cat, Design>>; marks: Marks; sig?: string };
 
 /** يقرأ المحفوظ، وينقل الشكل القديم (محتوى واحد وتصميم واحد) إلى الأقسام */
 export function readState(raw: unknown, space: SpaceId = "rowad"): Saved {
@@ -14,7 +16,7 @@ export function readState(raw: unknown, space: SpaceId = "rowad"): Saved {
   const contents = Object.fromEntries(CATS.map(({ id }) => [id, { ...sample(id), ...(old.contents?.[id] ?? typed ?? { programLogo: old.content?.programLogo ?? "" }) }])) as Record<Cat, Content>;
   const designs = old.designs ?? (old.design ? { [catOf(old.design.family)]: old.design } : {});
   const cat = old.cat ?? (old.design ? catOf(old.design.family) : "workshop");
-  return { identity: { ...SPACES[space].identity, ...old.identity }, cat, contents, designs, marks: { ...NO_MARKS, ...old.marks }, ...(old.sig ? { sig: old.sig } : {}) };
+  return { identity: { ...SPACES[space].identity, ...old.identity }, cat, contents, designs, marks: { ...NO_MARKS, ...old.marks }, ...(old.sig ? { sig: old.sig } : {}), ...(old.archive ? { archive: old.archive } : {}), ...(old.plan ? { plan: old.plan } : {}) };
 }
 
 export function loadState(space: SpaceId): Saved {
