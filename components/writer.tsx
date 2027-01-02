@@ -2,16 +2,17 @@
 
 // المحبرة: تبدأ من فكرة، وتختار هيكل، وتشوف توزيع الشرائح وأنت تكتب
 import { useRef, useState } from "react";
-import type { Draft, Idea } from "@/lib/rowad-state";
+import { draftOf } from "@/lib/flow";
+import type { Draft, Planned } from "@/lib/rowad-state";
 import { checks, HOOKS, mark, outline, STARTERS } from "@/lib/writing";
 
 type Props = {
-  drafts: Draft[]; ideas: Idea[]; by: string; selected: string; select: (id: string) => void;
-  change: (next: Draft[]) => void; fromIdea: (i: Idea) => void;
+  drafts: Draft[]; cards: Planned[]; by: string; selected: string; select: (id: string) => void;
+  change: (next: Draft[]) => void; fromIdea: (card: Planned) => void;
   send: (d: Draft, status: "writing" | "review") => void; design?: (d: Draft) => void;
 };
 
-export function Writer({ drafts, ideas, change, by, selected, select, fromIdea, send, design }: Props) {
+export function Writer({ drafts, cards, change, by, selected, select, fromIdea, send, design }: Props) {
   const [msg, setMsg] = useState("");
   const [focus, setFocus] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -26,8 +27,8 @@ export function Writer({ drafts, ideas, change, by, selected, select, fromIdea, 
     requestAnimationFrame(() => { area.current?.focus(); area.current?.setSelectionRange(at, at); });
   }
   const line = (sign: "## " | "- " | "> ") => { const r = mark(draft.body, area.current?.selectionStart ?? draft.body.length, sign); place(r.body, r.at); };
-  const waiting = ideas.filter((i) => !drafts.some((d) => d.idea === i.id));
-  const idea = draft && ideas.find((i) => i.id === draft.idea);
+  const waiting = cards.filter((c) => c.status !== "ready" && c.status !== "published" && !draftOf(c, drafts));
+  const idea = draft && cards.find((c) => c.id === draft.idea && c.note);
   const words = draft?.body.trim() ? draft.body.trim().split(/\s+/).length : 0;
   const shape = outline(draft?.body ?? "");
   const list = draft ? checks(draft.title, draft.body) : [];
@@ -41,12 +42,12 @@ export function Writer({ drafts, ideas, change, by, selected, select, fromIdea, 
         {drafts.map((d) => <button key={d.id} className="ink-item" aria-current={d.id === draft?.id} onClick={() => { select(d.id); setMsg(""); }}>{d.title || "بلا عنوان"}<small>{d.by}</small></button>)}
         <h3>أفكار تنتظر الكتابة</h3>
         {!waiting.length && <p className="muted">ما فيه. <a href="#ideas"><u>اكتب فكرة</u></a></p>}
-        {waiting.map((i) => <button key={i.id} className="ink-item idea" onClick={() => { fromIdea(i); setMsg(""); }}>{i.text}{i.note && <small>{i.note}</small>}</button>)}
+        {waiting.map((i) => <button key={i.id} className="ink-item idea" onClick={() => { fromIdea(i); setMsg(""); }}>{i.title}{i.note && <small>{i.note}</small>}</button>)}
       </aside>
 
       {draft ? (
         <div className="stack ink-page">
-          {idea && <p className="cal-note">من فكرة: <strong>{idea.text}</strong>{idea.note ? `. ${idea.note}` : ""}</p>}
+          {idea && <p className="cal-note">من فكرة: <strong>{idea.title}</strong>{idea.note ? `. ${idea.note}` : ""}</p>}
           <input className="title" aria-label="العنوان" placeholder="عنوان يوقّف التمرير" value={draft.title} maxLength={120} onChange={(e) => edit({ title: e.target.value })} />
           <div className="ink-bar">
             <button type="button" className="btn small" onClick={() => line("## ")}>عنوان نقطة</button>

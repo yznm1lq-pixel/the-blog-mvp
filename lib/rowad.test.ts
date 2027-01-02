@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildRowad, ROWAD, SAMPLE, sections, stationsOf, TEMPLATES } from "./rowad.ts";
+import { buildRowad, ROWAD, SAMPLE, SAMPLES, sections, stationsOf, TEMPLATES } from "./rowad.ts";
 
 test("الأقسام تُقرأ من العناوين", () => {
   assert.equal(sections(SAMPLE.body).length, 5);
@@ -57,4 +57,9 @@ test("شعار الجهة يمكن إخفاؤه، والإضافات على ال
       assert.equal(s.els.some((e) => e.src === "m-a"), i === 0 || i === slides.length - 1, `${t.id} ${i}`);
     });
   }
+});
+
+test("مادة بعنوان بدون متن تنبني في كل القوالب", () => {
+  for (const t of TEMPLATES) for (const kind of ["image", "slides"] as const)
+    for (const body of ["", "> خاتمة فقط", "سطر واحد"]) assert.ok(buildRowad(t.id, { ...SAMPLES[t.cat], kind, title: "قهوة", body }, ROWAD).slides.length, `${t.id} ${kind} ${body}`);
 });

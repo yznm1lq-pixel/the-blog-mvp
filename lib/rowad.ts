@@ -694,7 +694,9 @@ export function buildRowad(family: string, c: Content, b: Identity, size: Design
   const t = TEMPLATES.find((x) => x.id === family) ?? TEMPLATES[0];
   // القوالب مرسومة على 1350، ونضغطها رأسياً للمربع
   const k = SIZES[size].h / 1350;
-  const slides: Slide[] = t.make(c, b).map((p) => ({
+  // مادة بعنوان بدون متن: العنوان يصير سطرها، فلا تبقى صفحة فارغة تكسر القالب
+  const content = sections(c.body).length ? c : { ...c, body: `${c.title || " ."}\n${c.body}` };
+  const slides: Slide[] = t.make(content, b).map((p) => ({
     id: id(), bg: p.bg ?? "bg", ...(p.bgImage ? { bgImage: p.bgImage } : {}),
     els: p.els.map((e) => (k === 1 ? e : { ...e, y: Math.round(e.y * k), h: Math.round(e.h * k), ...(e.size ? { size: Math.round(e.size * k) } : {}) })),
   }));

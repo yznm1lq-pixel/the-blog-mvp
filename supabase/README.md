@@ -42,3 +42,5 @@ values ('maz', encode(sha256(convert_to(lower('الرمز-هنا'), 'utf8')), 'h
 ترحيل `admin_pages_summary`: دالة `admin_pages` ترجع للأدمن أعداداً لكل صفحة، بدون المحتوى.
 
 ترحيل `support_report_status`: عمود حالة للبلاغات، يعدّله الأدمن وحده.
+
+ترحيل `admin_pages_count_plan_ideas`: عدّ الأفكار يشمل بطاقات المسار بمرحلة «فكرة».

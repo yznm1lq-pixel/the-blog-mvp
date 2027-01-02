@@ -4,12 +4,12 @@
 import { useRef, useState } from "react";
 import { STAGES } from "@/components/tools";
 import { short, tone, TONES } from "@/components/hub";
-import { move, ORDER } from "@/lib/flow";
+import { draftOf, move, ORDER } from "@/lib/flow";
 import type { Draft, Planned } from "@/lib/rowad-state";
 
 type Drag = { id: string; x: number; y: number; dx: number; dy: number; w: number; over: Planned["status"] | null };
 
-export function Track({ plan, change, manager, drafts, open }: { plan: Planned[]; change: (next: Planned[]) => void; manager: boolean; drafts: Draft[]; open: (draft: string) => void }) {
+export function Track({ plan, change, manager, drafts, open, write }: { write: (card: Planned) => void; plan: Planned[]; change: (next: Planned[]) => void; manager: boolean; drafts: Draft[]; open: (draft: string) => void }) {
   const [title, setTitle] = useState("");
   const [drag, setDrag] = useState<Drag | null>(null);
   const [msg, setMsg] = useState("");
@@ -79,7 +79,7 @@ export function Track({ plan, change, manager, drafts, open }: { plan: Planned[]
                   <strong>{p.title}</strong>
                   <span className="muted">{short(p.date)}{p.assignee ? `، ${p.assignee}` : ""}</span>
                   <span className="row">
-                    {drafts.some((d) => d.id === p.draft) && <button type="button" className="btn small" onClick={() => open(p.draft!)}>النص</button>}
+                    <button type="button" className="btn small" onClick={() => { const d = draftOf(p, drafts); if (d) open(d.id); else write(p); }}>{draftOf(p, drafts) ? "النص" : "اكتبها"}</button>
                     <button type="button" className="btn small" onClick={() => confirm(`حذف «${p.title}» من المسار؟`) && change(plan.filter((x) => x.id !== p.id))}>احذف</button>
                   </span>
                 </article>

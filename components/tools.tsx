@@ -2,8 +2,8 @@
 
 // أدوات الحساب الخاص: التقويم، الأرشيف، نص المنشور، والتقييم
 import { useEffect, useState } from "react";
-import { short } from "@/components/hub";
-import type { Archived, Draft, Idea, Occasion, Planned } from "@/lib/rowad-state";
+import { draftOf } from "@/lib/flow";
+import type { Archived, Draft, Occasion, Planned } from "@/lib/rowad-state";
 import { eventsIn, monthCells, upcoming } from "@/lib/occasions";
 import { CATS } from "@/lib/rowad";
 import type { SpaceId } from "@/lib/spaces";
@@ -156,47 +156,32 @@ export function Feedback({ space }: { space: SpaceId }) {
   );
 }
 
-export function Ideas({ list, change, plan, write, drafts, by, onTrack }: { onTrack: Planned[]; list: Idea[]; change: (next: Idea[]) => void; plan: (idea: Idea) => void; write: (idea: Idea) => void; drafts: Draft[]; by: string }) {
+/** البنك يعرض نفس مواد المسار: أي إضافة في أي مكان تظهر هنا */
+export function Ideas({ plan, drafts, add, change, write }: { plan: Planned[]; drafts: Draft[]; add: (text: string, note: string) => void; change: (next: Planned[]) => void; write: (card: Planned) => void }) {
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
-  function add(e: React.FormEvent) {
-    e.preventDefault();
-    if (!text.trim()) return;
-    change([{ id: `i${Date.now().toString(36)}`, text: text.trim(), by, ...(note.trim() ? { note: note.trim() } : {}) }, ...list]);
-    setText(""); setNote("");
-  }
+  const list = plan.filter((p) => p.status !== "published").reverse();
   return (
     <>
-      <form className="stack" onSubmit={add}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); if (!text.trim()) return; add(text.trim(), note.trim()); setText(""); setNote(""); }}>
         <label className="field">اكتب الفكرة<input value={text} maxLength={200} required onChange={(e) => setText(e.target.value)} placeholder="مثال: كيف تسعّر خدمتك" /></label>
         <label className="field">شرح مختصر (اختياري)<textarea rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="لمين؟ ووش الزاوية؟" /></label>
         <button className="btn primary" style={{ justifySelf: "start" }}>احفظها</button>
       </form>
-      {!list.length && !onTrack.length && <p className="muted">البنك فاضي. أول فكرة عليك.</p>}
+      {!list.length && <p className="muted">البنك فاضي. أول فكرة عليك.</p>}
       <ul className="items">
-        {list.map((i) => {
-          const started = drafts.some((d) => d.idea === i.id);
-          return (
-            <li key={i.id}>
-              <span><strong>{i.text}</strong>{i.note && <span className="muted note-line">{i.note}</span>}</span>
-              <span className="muted">{i.by}</span>
-              <span className="row">
-                <button className="btn small primary" onClick={() => write(i)}>{started ? "كمّل الكتابة" : "اكتبها في المحبرة"}</button>
-                <button className="btn small" onClick={() => plan(i)}>حوّلها للتقويم</button>
-                <button className="btn small" onClick={() => change(list.filter((x) => x.id !== i.id))}>احذف</button>
-              </span>
-            </li>
-          );
-        })}
+        {list.map((p) => (
+          <li key={p.id} data-stage={p.status}>
+            <span><strong>{p.title}</strong>{p.note && <span className="muted note-line">{p.note}</span>}</span>
+            <span className="chip">{STAGES[p.status]}</span>
+            <span className="row">
+              <input type="date" aria-label={`موعد ${p.title}`} value={p.date} onChange={(e) => change(plan.map((x) => (x.id === p.id ? { ...x, date: e.target.value } : x)))} />
+              <button className="btn small primary" onClick={() => write(p)}>{draftOf(p, drafts) ? "كمّل الكتابة" : "اكتبها في المحبرة"}</button>
+              <button className="btn small" onClick={() => confirm(`حذف «${p.title}» من البنك والمسار؟`) && change(plan.filter((x) => x.id !== p.id))}>احذف</button>
+            </span>
+          </li>
+        ))}
       </ul>
-      {onTrack.length > 0 && (
-        <>
-          <h2>أفكار لها مكان في المسار</h2>
-          <ul className="items">
-            {onTrack.map((p) => <li key={p.id} data-stage={p.status}><strong>{p.title}</strong><span className="muted">{short(p.date)}</span><a className="btn small" href="#track">افتح المسار</a></li>)}
-          </ul>
-        </>
-      )}
     </>
   );
 }

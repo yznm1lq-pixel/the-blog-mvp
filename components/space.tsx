@@ -10,7 +10,7 @@ import dynamic from "next/dynamic";
 import { Board, MyDesk, Numbers } from "@/components/hub";
 import { Track } from "@/components/track";
 import { Writer } from "@/components/writer";
-import { draftFromIdea, trackDraft } from "@/lib/flow";
+import { draftFromIdea, draftOf, followDrafts, startDraft, trackDraft } from "@/lib/flow";
 import { saying } from "@/lib/sayings";
 import { MyFile, People, Settings } from "@/components/profile-card";
 import { Archive, Calendar, Caption, Feedback, Ideas, Occasions, STAGES } from "@/components/tools";
@@ -22,7 +22,7 @@ import { FONTS } from "@/lib/fonts";
 import { applyMarks, loadLogos, logoId as newLogoId, MAX_ON_PAGE, storeLogos, type Marks, type SavedLogo } from "@/lib/logos";
 import { loadImage, mediaData, saveImage } from "@/lib/media";
 import { buildRowad, CATS, TEMPLATES, type Cat, type Content, type Identity, type Kind } from "@/lib/rowad";
-import { loadState, type Archived, type Saved } from "@/lib/rowad-state";
+import { loadState, type Archived, type Planned, type Saved } from "@/lib/rowad-state";
 import { rolesOf, SPACES, spaceKeys, type SpaceId } from "@/lib/spaces";
 import { defaultBrand } from "@/lib/seed";
 
@@ -213,16 +213,18 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
     <label className="field">{label}<select value={String(value)} onChange={(e) => set(Number(e.target.value))}>{sizes.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
   );
   const drafts = state.drafts ?? [];
+  const unwritten = (state.plan ?? []).filter((p) => p.status !== "published" && !draftOf(p, drafts));
   const form = (
     <div className="stack">
       <div className="seg" role="group" aria-label="نوع التصميم" style={{ justifySelf: "start" }}>
         {([["image", "صورة"], ["slides", "شرائح"]] as [Kind, string][]).map(([k, l]) => <button key={k} aria-pressed={c.kind === k} onClick={() => content({ kind: k })}>{l}</button>)}
       </div>
-      {drafts.some((d) => d.title) && (
+      {(drafts.some((d) => d.title) || unwritten.length > 0) && (
         <label className="field">خذ النص من المحبرة
-          <select value="" onChange={(e) => { const d = drafts.find((x) => x.id === e.target.value); if (d) fromWriter(d, cat); }}>
+          <select value="" onChange={(e) => { const card = unwritten.find((x) => x.id === e.target.value); const d = card ? textOf(card) : drafts.find((x) => x.id === e.target.value); if (d) fromWriter(d, cat); }}>
             <option value="">اختر نصاً…</option>
             {drafts.filter((d) => d.title).map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
+            {unwritten.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
           </select>
         </label>
       )}
@@ -261,7 +263,7 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
   const templates = SPACES[space].templates;
   const next = [...plan].filter((x) => x.status !== "published").sort((x, y) => (x.date || "9999").localeCompare(y.date || "9999"))[0];
   const solo = session.mode === "personal";
-  const ideas = state.ideas ?? [];
+  const ideas = plan.filter((p) => p.status === "idea");
   const today = new Date().toLocaleDateString("en-CA");
   const own = state.occasions ?? [];
   const soon = upcoming(today, own)[0];
@@ -284,6 +286,7 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
     { id: "feedback", tone: "mint", title: "رأيك يهمنا", text: "قيّم التجربة وقل وش ناقصك." },
   ];
   const setPlan = (next: NonNullable<Saved["plan"]>) => setState((s) => s && { ...s, plan: next });
+  const addIdea = (title: string, note: string) => setState((s) => s && { ...s, plan: [...(s.plan ?? []), { id: `i${Date.now().toString(36)}`, title, date: "", status: "idea", by: session.name, ...(note ? { note } : {}) }] });
   type D = NonNullable<Saved["drafts"]>[number];
   const newId = () => `t${Date.now().toString(36)}`;
   function sendDraft(d: D, status: "writing" | "review") {
@@ -291,7 +294,7 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
   }
   /** نص المحبرة يدخل المصمم في القسم المطلوب، وبطاقته تنتقل لقيد التصميم */
   function fromWriter(d: D, into: Cat) {
-    setState((s) => s && { ...s, cat: into, contents: { ...s.contents, [into]: { ...s.contents[into], title: d.title, body: d.body } }, plan: trackDraft(s.plan ?? [], d, "design", newId(), session.name) });
+    setState((s) => s && { ...s, cat: into, drafts: s.drafts?.some((x) => x.id === d.id) ? s.drafts : [d, ...(s.drafts ?? [])], contents: { ...s.contents, [into]: { ...s.contents[into], title: d.title, body: d.body } }, plan: trackDraft(s.plan ?? [], d, "design", newId(), session.name) });
     setOpen(into);
     setRound((r) => r + 1);
   }
@@ -299,21 +302,15 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
     fromWriter(d, "knowledge");
     location.hash = "design";
   }
-  function writeIdea(i: NonNullable<Saved["ideas"]>[number]) {
-    const found = drafts.find((d) => d.idea === i.id);
-    const next = found ?? draftFromIdea(i, session.name, `d${Date.now().toString(36)}`, new Date().toISOString());
-    if (!found) setState((s) => s && { ...s, drafts: [next, ...(s.drafts ?? [])] });
-    setPicked(next.id);
+  /** نص البطاقة، أو مسودة جديدة لها */
+  const textOf = (card: Planned) => draftOf(card, drafts) ?? draftFromIdea(card, session.name, `d${Date.now().toString(36)}`, new Date().toISOString());
+  function writeIdea(card: Planned) {
+    const d = textOf(card);
+    if (!drafts.some((x) => x.id === d.id)) setState((s) => s && { ...s, drafts: [d, ...(s.drafts ?? [])], plan: startDraft(s.plan ?? [], card.id, d.id) });
+    setPicked(d.id);
     location.hash = "write";
   }
   const openDraft = (id: string) => { setPicked(id); location.hash = "write"; };
-  function planIdea(i: NonNullable<Saved["ideas"]>[number]) {
-    const d = drafts.find((x) => x.idea === i.id);
-    if (d) setState((s) => s && { ...s, plan: trackDraft(s.plan ?? [], d, "writing", newId(), session.name) });
-    else addPlan(i.text, "");
-    setState((s) => s && { ...s, ideas: (s.ideas ?? []).filter((x) => x.id !== i.id) });
-    location.hash = "track";
-  }
   /** اللون حسب مكان البطاقة في مجموعتها، فلا يتكرر داخلها */
   const toneOf = (id: string) => {
     for (const g of GROUPS) { const i = fill(g.ids).findIndex((t) => t.id === id); if (i >= 0) return TONES[i % TONES.length]; }
@@ -354,7 +351,7 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
       ) : (
         <>
           <Greeting name={who.name} who={`${session.name}، ${session.manager ? "مدير الحساب" : "عضو"}`} />
-          <Board plan={plan} ideas={ideas} occasions={own} today={today} write={writeIdea} addIdea={(text, note) => setState((s) => s && { ...s, ideas: [{ id: `i${Date.now().toString(36)}`, text, by: session.name, ...(note ? { note } : {}) }, ...(s.ideas ?? [])] })} />
+          <Board plan={plan} occasions={own} today={today} write={writeIdea} addIdea={addIdea} />
           <MyDesk plan={plan} name={session.name} manager={session.manager} today={today} />
           {GROUPS.map((g) => (
             <section key={g.title} className="group">
@@ -367,15 +364,15 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
       )}
 
       {panel("calendar", <Calendar plan={plan} occasions={own} today={today} team={solo ? [] : session.team} manager={session.manager} change={(next) => setState((s) => s && { ...s, plan: next })} />)}
-      {panel("ideas", <Ideas onTrack={plan.filter((p) => p.status === "idea")} list={ideas} drafts={drafts} by={session.name} write={writeIdea} change={(next) => setState((s) => s && { ...s, ideas: next })} plan={planIdea} />)}
+      {panel("ideas", <Ideas plan={plan} drafts={drafts} add={addIdea} change={setPlan} write={writeIdea} />)}
       {panel("occasions", <Occasions today={today} add={addPlan} space={space} own={own} change={(next) => setState((s) => s && { ...s, occasions: next })} />)}
       {panel("team", <><People space={space} /><Team space={space} manager={session.manager} org={who.name} /></>)}
       {view === "write" && (
         <section className="glass pad">
-          <Writer drafts={drafts} ideas={ideas} by={session.name} selected={picked} select={setPicked} change={(next) => setState((s) => s && { ...s, drafts: next })} fromIdea={writeIdea} send={sendDraft} design={templates ? designDraft : undefined} />
+          <Writer drafts={drafts} cards={plan} by={session.name} selected={picked} select={setPicked} change={(next) => setState((s) => s && { ...s, drafts: next, plan: followDrafts(s.plan ?? [], s.drafts ?? [], next) })} fromIdea={writeIdea} send={sendDraft} design={templates ? designDraft : undefined} />
         </section>
       )}
-      {panel("track", <Track plan={plan} manager={session.manager} change={setPlan} drafts={drafts} open={openDraft} />)}
+      {panel("track", <Track write={writeIdea} plan={plan} manager={session.manager} change={setPlan} drafts={drafts} open={openDraft} />)}
       {panel("numbers", <Numbers plan={plan} archive={archive} today={today} team={solo ? [] : session.team} />)}
       {panel("me", <MyFile space={space} session={session} plan={plan} drafts={drafts} />)}
       {panel("settings", <Settings space={space} session={session} />)}
@@ -439,11 +436,13 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
             {CATS.map((x) => <button key={x.id} aria-pressed={open === x.id} onClick={() => { setStatus(""); setOpen(x.id); setState((s) => s && { ...s, cat: x.id }); }}>{x.name}</button>)}
           </div>
           {!open && <p className="muted" style={{ textAlign: "center" }}>اختر نوع المحتوى عشان تظهر القوالب.</p>}
-          {!open && drafts.some((d) => d.title) && (
+          {!open && (drafts.some((d) => d.title) || unwritten.length > 0) && (
             <section className="glass pad stack">
-              <h2>من المحبرة</h2>
+              <h2>من المحبرة والبنك</h2>
               <ul className="items">{drafts.filter((d) => d.title).slice(0, 6).map((d) => (
                 <li key={d.id}><strong>{d.title}</strong><span className="muted">{d.by}</span><button className="btn small primary" onClick={() => fromWriter(d, "knowledge")}>صمّمها</button></li>
+              ))}{unwritten.slice(0, 6).map((p) => (
+                <li key={p.id}><strong>{p.title}</strong><span className="chip">{STAGES[p.status]}</span><button className="btn small primary" onClick={() => fromWriter(textOf(p), "knowledge")}>صمّمها</button></li>
               ))}</ul>
             </section>
           )}

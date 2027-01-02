@@ -6,7 +6,7 @@ import { monthCells, eventsIn, upcoming } from "@/lib/occasions";
 import { ORDER } from "@/lib/flow";
 import { STAGES } from "@/components/tools";
 import { CATS } from "@/lib/rowad";
-import type { Archived, Idea, Occasion, Planned } from "@/lib/rowad-state";
+import type { Archived, Occasion, Planned } from "@/lib/rowad-state";
 
 export const TONES: Record<Planned["status"], string> = { idea: "lime", writing: "violet", design: "tangerine", review: "cobalt", ready: "pink", published: "mint" };
 export const tone = (name: string) => ({ "--c": `var(--${name})` }) as React.CSSProperties;
@@ -58,13 +58,14 @@ export function Numbers({ plan, archive, today, team }: { plan: Planned[]; archi
 }
 
 /** واجهة المكتب: تقويم مصغر، أرقام، مسار، وأفكار */
-export function Board({ plan, ideas, occasions, today, addIdea, write }: { plan: Planned[]; ideas: Idea[]; occasions: Occasion[]; today: string; addIdea: (text: string, note: string) => void; write: (i: Idea) => void }) {
+export function Board({ plan, occasions, today, addIdea, write }: { plan: Planned[]; occasions: Occasion[]; today: string; addIdea: (text: string, note: string) => void; write: (card: Planned) => void }) {
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
   const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)) - 1;
   const events = eventsIn(y, occasions), soon = upcoming(today, occasions).slice(0, 2);
   const published = plan.filter((p) => p.status === "published").length;
   const late = plan.filter((p) => p.status !== "published" && p.date && p.date < today).length;
+  const bank = plan.filter((p) => p.status === "idea" || p.status === "writing").reverse();
   return (
     <div className="dash">
       <section className="dash-box dash-cal" aria-label="التقويم">
@@ -111,21 +112,14 @@ export function Board({ plan, ideas, occasions, today, addIdea, write }: { plan:
           <button className="btn small primary">احفظها</button>
         </form>
         <ul>
-          {ideas.slice(0, 3).map((i) => (
+          {bank.slice(0, 4).map((i) => (
             <li key={i.id}>
-              <div><strong>{i.text}</strong>{i.note && <span>{i.note}</span>}</div>
-              <button className="btn small" onClick={() => write(i)}>اكتبها</button>
+              <div><strong>{i.title}</strong>{i.note && <span>{i.note}</span>}</div>
+              <button className="btn small" onClick={() => write(i)}>{i.status === "idea" ? "اكتبها" : "كمّلها"}</button>
             </li>
           ))}
         </ul>
-        {plan.some((p) => p.status === "idea") && (
-          <ul>
-            {plan.filter((p) => p.status === "idea").slice(-3).map((p) => (
-              <li key={p.id}><div><strong>{p.title}</strong><span>على المسار، {short(p.date)}</span></div><a className="btn small" href="#track">افتحها</a></li>
-            ))}
-          </ul>
-        )}
-        {!ideas.length && !plan.some((p) => p.status === "idea") && <p className="muted">البنك فاضي. أول فكرة عليك.</p>}
+        {!bank.length && <p className="muted">البنك فاضي. أول فكرة عليك.</p>}
       </section>
     </div>
   );
