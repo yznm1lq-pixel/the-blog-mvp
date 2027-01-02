@@ -44,3 +44,5 @@ values ('maz', encode(sha256(convert_to(lower('الرمز-هنا'), 'utf8')), 'h
 ترحيل `support_report_status`: عمود حالة للبلاغات، يعدّله الأدمن وحده.
 
 ترحيل `admin_pages_count_plan_ideas`: عدّ الأفكار يشمل بطاقات المسار بمرحلة «فكرة».
+
+ترحيلات `rename_space_and_request_details` و`request_details_grant` و`request_files_policy_fix`: دالة `rename_space` للمدير، وإجابات طلب القالب، وجدول مرفقاته `studio_request_files`.

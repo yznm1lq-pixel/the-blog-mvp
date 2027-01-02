@@ -4,7 +4,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Dashboard, type PageStat } from "@/components/dashboard";
-import { day, STATUS, type Row } from "@/components/requests";
+import { day, RequestFiles, STATUS, type Row } from "@/components/requests";
+import { placeLink } from "@/lib/place";
 import { supabase } from "@/lib/supabase";
 
 type Join = { slug: string | null; user_id: string; email: string; name: string; note: string; status: "pending" | "approved" | "rejected"; created_at: string };
@@ -118,6 +119,8 @@ export default function Admin() {
             <li key={r.id}>
               <strong>{name(r.slug)}</strong><p>{r.message}</p>
               {r.image && <a href={r.image} download="inspiration"><img src={r.image} alt="صورة الإلهام" className="ask-thumb" /></a>}
+              {r.details && <dl className="answers">{Object.entries(r.details).map(([q, a]) => <div key={q}><dt>{q}</dt><dd>{String(a)}</dd></div>)}</dl>}
+              <RequestFiles id={r.id} />
               <span className="muted"><bdi>{r.email}</bdi>، {day(r.created_at)}</span>
               <select aria-label="حالة الطلب" value={r.status} onChange={(e) => mark("studio_requests", "id", r.id, e.target.value)}>{Object.entries(STATUS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
             </li>
@@ -141,6 +144,7 @@ export default function Admin() {
           <ul className="cards">{data.reports.map((r) => (
             <li key={r.id}>
               <strong>{r.kind}</strong><p>{r.message}</p><span className="muted"><bdi>{r.user_name}</bdi>، <bdi>{r.page}</bdi>، <bdi>{r.screen}</bdi>، {day(r.created_at)}</span>
+              {placeLink(r.page) && <Link className="btn small" href={placeLink(r.page)!}>افتح المكان</Link>}
               {r.status === "new" ? <button className="btn small" onClick={() => mark("support_reports", "id", r.id, "done")}>انحلّت</button> : <span className="chip">محلولة</span>}
             </li>
           ))}</ul>

@@ -15,7 +15,7 @@ const EXPLAIN: Record<string, string> = {
 };
 const explain = (m: string) => EXPLAIN[m] ?? `تعذّر التنفيذ: ${m}`;
 
-export type Session = { email: string; userId: string; saved: string; signOut: () => void; manager: boolean; name: string; team: string[]; mode: "personal" | "team"; reload: () => void };
+export type Session = { email: string; userId: string; saved: string; signOut: () => void; manager: boolean; name: string; team: string[]; mode: "personal" | "team"; reload: () => void; save: () => Promise<boolean> };
 
 /** لا يظهر محتوى الصفحة إلا لعضو مسجّل، بعد جلب بياناته */
 export function Gate({ space, children }: { space: SpaceId; children: (session: Session) => React.ReactNode }) {
@@ -109,7 +109,7 @@ export function Gate({ space, children }: { space: SpaceId; children: (session: 
     setStep("login");
   }
 
-  if (step === "ready") return <Fragment key={generation}>{children({ email, saved, signOut, reload: () => setRound((r) => r + 1), ...me })}</Fragment>;
+  if (step === "ready") return <Fragment key={generation}>{children({ email, saved, signOut, reload: () => setRound((r) => r + 1), save: async () => (await flush.current()) && (await flush.current()), ...me })}</Fragment>;
   if (step === "loading") return <div className="boot" role="status">لحظة…</div>;
   return (
     <main className="rowad gate">

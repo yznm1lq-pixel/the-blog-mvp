@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { Session } from "@/components/gate";
 import { RequestTemplate } from "@/components/requests";
+import { supabase } from "@/lib/supabase";
 import { useCallback, useEffect, useState } from "react";
 import { Support } from "@/components/support";
 import { Team } from "@/components/team";
@@ -37,7 +38,7 @@ const GROUPS = [
   { title: "من الفكرة للنشر", ids: ["ideas", "write", "design", "track", "calendar", "numbers"] },
   { title: "جهتك", ids: ["me", "team", "identity", "logos", "archive", "occasions"] },
 ];
-const NAV = [["", "مكتبي"], ["ideas", "الأفكار"], ["write", "المحبرة"], ["design", "المصمم"], ["track", "المسار"], ["calendar", "التقويم"], ["numbers", "الأرقام"], ["team", "الفريق"], ["me", "ملفي"], ["settings", "الإعدادات"]];
+const NAV = [["", "مكتبي"], ["ideas", "الأفكار"], ["write", "المحبرة"], ["design", "المصمم"], ["track", "المسار"], ["calendar", "التقويم"], ["numbers", "الأرقام"], ["identity", "الهوية"], ["team", "الفريق"], ["me", "ملفي"], ["settings", "الإعدادات"]];
 
 /** بصمة قصيرة لما يُبنى منه التصميم */
 const hash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return h.toString(36); };
@@ -158,6 +159,21 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
     } catch {
       setStatus("تعذّرت قراءة الشعار. جرّب PNG أو JPG.");
     }
+  }
+
+  /** الحفظ تلقائي، وهذا يؤكده فوراً ويعمّم اسم الحساب على كل مكان */
+  async function saveIdentity() {
+    setStatus("نحفظ…");
+    const name = who.name.trim();
+    if (!name) return setStatus("اكتب اسم الحساب أولاً.");
+    const renamed = name !== SPACES[space].name;
+    if (renamed && session.manager) {
+      const { error } = await supabase.rpc("rename_space", { p_slug: space, p_name: name });
+      if (error) return setStatus("ما انحفظ الاسم. جرّب مرة ثانية.");
+      SPACES[space].name = name;
+    }
+    if (!(await session.save())) return setStatus("ما انحفظ. تأكد من الاتصال وجرّب مرة ثانية.");
+    setStatus(renamed && !session.manager ? "انحفظت الهوية. تغيير اسم الحساب نفسه عند المدير." : "انحفظت الهوية.");
   }
 
   const archive = state.archive ?? [], plan = state.plan ?? [];
@@ -390,13 +406,21 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
           {logoPicker("logoLight", "الشعار الفاتح، للخلفيات الداكنة", true)}
         </div>
         <div className="fields">
-          <label className="field">اسم الجهة<input value={who.name} onChange={(e) => identity({ name: e.target.value })} /></label>
+          <label className="field">اسم الحساب<input maxLength={60} value={who.name} onChange={(e) => identity({ name: e.target.value })} /></label>
           <label className="field">الحساب<input dir="ltr" value={who.handle} onChange={(e) => identity({ handle: e.target.value })} /></label>
           <label className="field">الوسم<input value={who.hashtag} onChange={(e) => identity({ hashtag: e.target.value })} /></label>
         </div>
+        <div className="row">
+          {who.logo !== "logo" && <button type="button" className="btn small" onClick={() => identity({ logo: "logo" })}>أزل الشعار الداكن</button>}
+          {who.logoLight !== "logo" && <button type="button" className="btn small" onClick={() => identity({ logoLight: "logo" })}>أزل الشعار الفاتح</button>}
+          <a className="btn small" href="#logos">الشعارات المحفوظة للشركاء والبرامج</a>
+        </div>
         <IdentityBuilder who={who} change={identity} />
+        <div className="row savebar">
+          <button type="button" className="btn primary" onClick={saveIdentity}>احفظ الهوية</button>
+          <span role="status">{status}</span>
+        </div>
           <button className="btn small" style={{ justifySelf: "start" }} onClick={() => identity({ bodyFont: undefined, extra: undefined, ...SPACES[space].identity })}>{space === "rowad" ? "هوية أكاديمية رواد" : "أعد الهوية المبدئية"}</button>
-          <p role="status" className="muted">{status}</p>
         </section>
       )}
 
@@ -485,7 +509,7 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
       ) : (
         <section className="glass pad stack">
           <p>ما فيه قوالب بعد. صف لنا اللي تبيه ونصممه لك.</p>
-          <RequestTemplate space={space} />
+          <RequestTemplate space={space} open />
         </section>
       ))}
       <Support user={session.email} />

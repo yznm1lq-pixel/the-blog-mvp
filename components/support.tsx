@@ -2,12 +2,8 @@
 
 import { usePathname } from "next/navigation";
 import { useRef, useState } from "react";
-
-const PAGES: Record<string, string> = {
-  "/": "الصفحة الرئيسية", "/start": "البداية", "/dashboard": "النبض", "/live": "مباشر", "/board": "المسار", "/write": "المحبرة", "/slides": "مصمم الشرائح",
-  "/nashrat": "النشرات", "/team": "الفزعة", "/office": "المكتب", "/reports": "التقارير", "/brand": "هويتنا", "/plans": "الباقات", "/account": "الحساب والفريق",
-};
-export const pageName = (path: string) => PAGES[path] ?? (path.startsWith("/nashrat/") ? "نشرة" : path);
+import { placeName } from "@/lib/place";
+import { SPACES } from "@/lib/spaces";
 
 const KINDS = ["واجهتني مشكلة", "أحتاج مساعدة", "عندي اقتراح"];
 
@@ -18,13 +14,18 @@ export function Support({ user = "زائر", plan = "" }: { user?: string; plan?
   const [message, setMessage] = useState("");
   const [state, setState] = useState<"" | "sending" | "delivered" | "failed">("");
 
-  const summary = () => `${kind}\nالصفحة: ${pageName(path)} (${path})\nالمستخدم: ${user}\n\n${message}`;
+  // القسم المفتوح لحظة فتح الدعم
+  const [hash, setHash] = useState("");
+  const place = placeName(path, hash, SPACES);
+  const where = `${place} (${path}${hash})`;
+
+  const summary = () => `${kind}\nالصفحة: ${where}\nالمستخدم: ${user}\n\n${message}`;
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
     if (!message.trim()) return;
     setState("sending");
-    const report = { kind, message, page: `${pageName(path)} (${path})`, user, plan, screen: `${innerWidth}x${innerHeight}` };
+    const report = { kind, message, page: where, user, plan, screen: `${innerWidth}x${innerHeight}` };
     try {
       const saved = JSON.parse(localStorage.getItem("almodawana:support") ?? "[]");
       localStorage.setItem("almodawana:support", JSON.stringify([{ ...report, at: new Date().toISOString() }, ...saved].slice(0, 30)));
@@ -40,10 +41,10 @@ export function Support({ user = "زائر", plan = "" }: { user?: string; plan?
 
   return (
     <>
-      <button className="support-btn" onClick={() => { setState(""); dialog.current?.showModal(); }}>الدعم</button>
+      <button className="support-btn" onClick={() => { setState(""); setHash(location.hash); dialog.current?.showModal(); }}>الدعم</button>
       <dialog ref={dialog} aria-label="الدعم">
         <form className="stack" onSubmit={send}>
-          <div className="row between"><div><h2>وش تحتاج؟</h2><p className="chip">أنت في: {pageName(path)}</p></div><button type="button" className="btn small" onClick={() => dialog.current?.close()}>إغلاق</button></div>
+          <div className="row between"><div><h2>وش تحتاج؟</h2><p className="chip">أنت في: {place}</p></div><button type="button" className="btn small" onClick={() => dialog.current?.close()}>إغلاق</button></div>
           <div className="row">{KINDS.map((k) => <button type="button" key={k} className={`btn small${kind === k ? " primary" : ""}`} aria-pressed={kind === k} onClick={() => setKind(k)}>{k}</button>)}</div>
           <label className="field">اكتبها بكلامك<textarea rows={5} required maxLength={2000} value={message} onChange={(e) => { setMessage(e.target.value); setState(""); }} /></label>
           <p className="muted">نرفق معها اسم الصفحة واسمك.</p>

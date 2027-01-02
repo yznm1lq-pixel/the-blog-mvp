@@ -21,7 +21,10 @@ export const isSpace = (v: string) => /^(rowad|maz|yazan|p-[a-f0-9]{8})$/.test(v
 
 /** يسجّل صفحة جديدة باسمها من قاعدة البيانات */
 export function define(id: SpaceId, name: string): Space {
-  return (SPACES[id] ??= { id, name, identity: plain(name, "#0d0d0d", "#ff5b35"), program: "رحلة ضيفنا", templates: false });
+  const space = (SPACES[id] ??= { id, name, identity: plain(name, "#0d0d0d", "#ff5b35"), program: "رحلة ضيفنا", templates: false });
+  // الاسم في القاعدة يغلب، فقد يكون المدير غيّره
+  space.name = name;
+  return space;
 }
 
 export function rolesOf(who: Identity): Roles {
