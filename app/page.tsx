@@ -3,12 +3,12 @@ import { EarlyAccess } from "@/components/early-access";
 import { Support } from "@/components/support";
 
 const SOON = [
-  { tone: "tangerine", size: "big", title: "مصمم الشرائح", text: "اكتب، واختر قالبك، ونزّل بهويتك." },
-  { tone: "lime", size: "", title: "المسار", text: "ولا فكرة تضيع: لها صاحب وموعد." },
-  { tone: "violet", size: "", title: "المحبرة", text: "مزاج رايق وصفحة بيضاء لك." },
-  { tone: "mint", size: "wide", title: "النشرات", text: "جدولها وارتاح، توصل بوقتها." },
-  { tone: "cobalt", size: "wide", title: "الأرقام", text: "وش ضرب ووش ما ضرب؟ تعرفها." },
-  { tone: "pink", size: "wide", title: "المكتب", text: "فريقك كله على طاولة وحدة." },
+  { tone: "lime", title: "المسار", text: "ولا فكرة تضيع: لها صاحب وموعد." },
+  { tone: "violet", title: "المحبرة", text: "مزاج رايق وصفحة بيضاء لك." },
+  { tone: "tangerine", title: "مصمم الشرائح", text: "اكتب، واختر قالبك، ونزّل بهويتك." },
+  { tone: "cobalt", title: "المكتب", text: "فريقك كله على طاولة وحدة." },
+  { tone: "mint", title: "النشرات", text: "جدولها وارتاح، توصل بوقتها." },
+  { tone: "pink", title: "الأرقام", text: "وش ضرب ووش ما ضرب؟ تعرفها." },
 ];
 
 const FLOW = [["فكرة", "lime"], ["كتابة", "violet"], ["تصميم", "tangerine"], ["اعتماد", "cobalt"], ["نشر", "mint"]];
@@ -32,7 +32,7 @@ export default function ComingSoon() {
 
       <ul className="mn-grid" aria-label="قريباً في المنصة">
         {SOON.map((c) => (
-          <li key={c.title} className={`mn-card ${c.size}`} style={{ "--c": `var(--${c.tone})` } as React.CSSProperties}>
+          <li key={c.title} className="mn-card" style={{ "--c": `var(--${c.tone})` } as React.CSSProperties}>
             <h2>{c.title}</h2>
             <p>{c.text}</p>
             <span>قريباً</span>

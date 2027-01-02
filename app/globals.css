@@ -443,9 +443,9 @@ input[type="checkbox"] { width: auto; }
 .viewbar .btn { background: var(--surface); }
 .items { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .items li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; border-inline-start: 6px solid var(--line); overflow-wrap: anywhere; }
-.items li[data-stage="idea"] { border-inline-start-color: var(--violet); }
-.items li[data-stage="design"] { border-inline-start-color: var(--lime); }
-.items li[data-stage="ready"] { border-inline-start-color: var(--tangerine); }
+.items li[data-stage="idea"] { border-inline-start-color: var(--lime); }
+.items li[data-stage="design"] { border-inline-start-color: var(--tangerine); }
+.items li[data-stage="ready"] { border-inline-start-color: var(--violet); }
 .items li[data-stage="published"] { border-inline-start-color: var(--mint); }
 .items select { width: auto; }
 .grow { flex: 1 1 220px; }
@@ -511,3 +511,45 @@ input[type="checkbox"] { width: auto; }
 .items li[data-stage="review"] { border-inline-start-color: var(--cobalt); }
 .invite-banner { background: var(--lime); color: var(--on); border-radius: 16px; padding: 16px 20px; font-weight: 700; }
 
+
+/* ترتيب: أعمدة متساوية وارتفاع واحد */
+.mn-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; column-gap: 16px; }
+.mn-card { min-height: 190px; }
+.tile.hero { min-height: 150px; margin-top: 12px; }
+.tiles { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); grid-auto-rows: 1fr; column-gap: 16px; }
+.tile { position: relative; border-radius: 18px; background: var(--c); color: var(--on); padding: 20px 22px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; min-height: 140px; }
+.tile::before { content: ""; position: absolute; bottom: 100%; inset-inline-start: 20px; width: 84px; height: 14px; background: var(--c); border-radius: 12px 12px 0 0; }
+.tiles a:first-child { grid-column: auto; grid-row: auto; background: var(--c); }
+.tiles .tile b, .tiles a.tile:first-child b { font-size: 30px; }
+.tile.hero b { font: 700 clamp(40px, 6vw, 62px)/1.2 var(--head); }
+.tile.hero span { font-weight: 500; font-size: 18px; }
+.group { display: grid; gap: 8px; margin-top: 10px; }
+.group h2 { font-size: 24px; }
+.feedback-strip { display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; justify-content: space-between; margin-top: 12px; padding: 16px 22px; border-radius: 18px; border: 1.5px dashed var(--ink); }
+.feedback-strip b { font: 700 26px var(--head); }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.cal-head { font: 700 13px var(--body); color: var(--mute); text-align: center; }
+.cal-day { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-height: 96px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; text-align: start; cursor: pointer; overflow: hidden; }
+.cal-day[data-today] { background: var(--soft); }
+.cal-day[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+.cal-num { display: flex; justify-content: space-between; align-items: baseline; }
+.cal-num small { color: var(--mute); font-size: 11px; }
+.cal-tag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: var(--lime); color: var(--on); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-tag[data-stage="design"] { background: var(--tangerine); }
+.cal-tag[data-stage="review"] { background: var(--cobalt); }
+.cal-tag[data-stage="ready"] { background: var(--violet); }
+.cal-tag[data-stage="published"] { background: var(--mint); }
+.cal-tag.event { background: var(--ink); color: var(--bg); }
+.cal-note { padding: 10px 14px; border-radius: 12px; background: var(--soft); }
+.items input[type="date"] { width: auto; }
+@media (max-width: 800px) {
+  .mn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
+  .tiles .tile b, .tiles a.tile:first-child b { font-size: 24px; }
+  .cal { gap: 3px; }
+  .cal-head { font-size: 10px; }
+  .cal-day { min-height: 56px; padding: 4px; border-radius: 8px; }
+  .cal-num small { font-size: 9px; }
+  /* على الجوال نقاط بدل النصوص */
+  .cal-tag { width: 100%; height: 5px; padding: 0; font-size: 0; }
+}
