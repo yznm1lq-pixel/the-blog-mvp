@@ -48,3 +48,5 @@ values ('maz', encode(sha256(convert_to(lower('الرمز-هنا'), 'utf8')), 'h
 ترحيلات `rename_space_and_request_details` و`request_details_grant` و`request_files_policy_fix`: دالة `rename_space` للمدير، وإجابات طلب القالب، وجدول مرفقاته `studio_request_files`.
 
 ترحيل `early_access_pipeline`: الجوال ومراحل طلب التجربة المسبقة، ودالتا `early_trial` و`invite_trial`، ودخول صاحب الطلب مديراً لحسابه عبر `join_with_invite`.
+
+ترحيل `support_report_insert_columns`: مُرسل البلاغ لا يحدد حالته ولا تاريخه.
