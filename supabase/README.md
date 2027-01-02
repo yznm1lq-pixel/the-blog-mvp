@@ -40,3 +40,5 @@ values ('maz', encode(sha256(convert_to(lower('الرمز-هنا'), 'utf8')), 'h
 ترحيل `invite_shows_identity_name`: صفحة الدعوة تعرض اسم الجهة كما هو في هويتها.
 
 ترحيل `admin_pages_summary`: دالة `admin_pages` ترجع للأدمن أعداداً لكل صفحة، بدون المحتوى.
+
+ترحيل `support_report_status`: عمود حالة للبلاغات، يعدّله الأدمن وحده.

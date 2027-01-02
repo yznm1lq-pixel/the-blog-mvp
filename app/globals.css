@@ -701,7 +701,7 @@ body { font-size: 17px; }
 .admin-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .todo { display: flex; align-items: center; gap: 14px; width: 100%; padding: 8px 16px; border: 0; border-radius: 12px; background: var(--c); color: var(--on); font: 700 16px var(--body); cursor: pointer; text-align: start; }
 .todo b { font-size: 28px; }
-.columns { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; height: 140px; border-bottom: 1.5px solid var(--line); }
+.columns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; height: 140px; border-bottom: 1.5px solid var(--line); }
 .columns span { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-height: 0; height: 140px; }
 .columns small { font-size: 11px; color: var(--mute); }
 .columns i { display: block; width: 100%; max-height: calc(100% - 20px); border-radius: 4px 4px 0 0; background: var(--cobalt); }
@@ -711,3 +711,5 @@ body { font-size: 17px; }
 .feed button { display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 8px 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 15px; text-align: start; cursor: pointer; overflow-wrap: anywhere; }
 .feed small { color: var(--mute); flex: none; }
 @media (max-width: 800px) { .admin-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 22px; } .admin-grid { grid-template-columns: minmax(0, 1fr); } }
+.columns[data-dense] { gap: 2px; }
+.columns[data-dense] small { visibility: hidden; }

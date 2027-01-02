@@ -19,3 +19,11 @@ export function perDay(lists: Dated[][], days: number, now: Date) {
 
 /** كم مرة تكرر كل تقييم من ١ إلى ٥ */
 export const ratings = (list: { rating: number }[]) => [5, 4, 3, 2, 1].map((stars) => ({ stars, n: list.filter((x) => x.rating === stars).length }));
+
+/** صفحات ما بدأت، أو ساكتة من أسبوع أو أكثر. الأقدم أولاً */
+export function quiet<T extends { updated_at: string | null }>(pages: T[], now: Date, after = 7) {
+  return pages
+    .map((page) => ({ page, days: page.updated_at ? Math.floor((now.getTime() - Date.parse(page.updated_at)) / 86_400_000) : null }))
+    .filter((x) => x.days === null || x.days >= after)
+    .sort((a, b) => (b.days ?? Infinity) - (a.days ?? Infinity));
+}

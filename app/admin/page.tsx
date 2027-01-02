@@ -9,7 +9,7 @@ import { supabase } from "@/lib/supabase";
 
 type Join = { slug: string | null; user_id: string; email: string; name: string; note: string; status: "pending" | "approved" | "rejected"; created_at: string };
 type Note = { id: number; email: string; slug: string; rating: number; message: string; status: "new" | "done"; created_at: string };
-type Report = { id: number; kind: string; message: string; page: string; user_name: string; created_at: string };
+type Report = { id: number; kind: string; message: string; page: string; user_name: string; screen: string; status: "new" | "done"; created_at: string };
 type Early = { id: number; name: string; email: string; note: string; status: "new" | "done"; created_at: string };
 type Account = { email: string; pages: string; joined: string; last_seen: string | null };
 type Data = { joins: Join[]; requests: Row[]; feedback: Note[]; reports: Report[]; early: Early[]; accounts: Account[]; spaces: { slug: string; name: string }[]; pages: PageStat[] };
@@ -74,7 +74,7 @@ export default function Admin() {
     joins: data.joins.filter((x) => x.status === "pending").length,
     requests: data.requests.filter((x) => x.status === "new").length,
     feedback: data.feedback.filter((x) => x.status === "new").length,
-    reports: data.reports.length,
+    reports: data.reports.filter((x) => x.status === "new").length,
     early: data.early.filter((x) => x.status === "new").length,
     accounts: data.accounts.filter(active).length,
   };
@@ -82,12 +82,12 @@ export default function Admin() {
   const name = (slug: string) => data.spaces.find((s) => s.slug === slug)?.name ?? slug;
 
   const go = (t: string) => { setTab(t as Tab | "home"); setMsg(""); };
-  const waiting = TABS.filter((t) => t.id === "joins" || t.id === "requests" || t.id === "feedback" || t.id === "early").map((t) => ({ tab: t.id, tone: t.tone, label: t.label, n: count[t.id] }));
+  const waiting = TABS.filter((t) => t.id === "joins" || t.id === "requests" || t.id === "feedback" || t.id === "reports" || t.id === "early").map((t) => ({ tab: t.id, tone: t.tone, label: t.label, n: count[t.id] }));
   const events = [
     ...data.joins.map((x) => ({ created_at: x.created_at, tab: "joins", text: `طلب انضمام من ${x.name}` })),
     ...data.requests.map((x) => ({ created_at: x.created_at, tab: "requests", text: `طلب قالب: ${name(x.slug)}` })),
     ...data.feedback.map((x) => ({ created_at: x.created_at, tab: "feedback", text: `تقييم ${x.rating} من 5: ${name(x.slug)}` })),
-    ...data.reports.map((x) => ({ created_at: x.created_at, tab: "reports", text: `بلاغ: ${x.kind}` })),
+    ...data.reports.map((x) => ({ created_at: x.created_at, tab: "reports", text: `بلاغ: ${x.message.slice(0, 60)}` })),
     ...data.early.map((x) => ({ created_at: x.created_at, tab: "early", text: `تسجيل تجربة مسبقة: ${x.name}` })),
   ].sort((a, b) => b.created_at.localeCompare(a.created_at));
 
@@ -139,7 +139,10 @@ export default function Admin() {
 
         {tab === "reports" && (data.reports.length ? (
           <ul className="cards">{data.reports.map((r) => (
-            <li key={r.id}><strong>{r.kind}</strong><p>{r.message}</p><span className="muted"><bdi>{r.user_name}</bdi>، {r.page}، {day(r.created_at)}</span></li>
+            <li key={r.id}>
+              <strong>{r.kind}</strong><p>{r.message}</p><span className="muted"><bdi>{r.user_name}</bdi>، <bdi>{r.page}</bdi>، <bdi>{r.screen}</bdi>، {day(r.created_at)}</span>
+              {r.status === "new" ? <button className="btn small" onClick={() => mark("support_reports", "id", r.id, "done")}>انحلّت</button> : <span className="chip">محلولة</span>}
+            </li>
           ))}</ul>
         ) : <p className="muted">ما فيه بلاغات.</p>)}
 
