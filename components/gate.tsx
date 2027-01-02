@@ -35,8 +35,9 @@ export function Gate({ space, children }: { space: SpaceId; children: (session: 
         setEmail(user.email ?? "");
         if (!(await isMember(space))) return live && setStep("code");
         setMediaStudio(space);
-        version.current = await pull(space);
-        last.current = version.current ? snapshot(space) : "";
+        const got = await pull(space);
+        version.current = got.version;
+        last.current = got.version && !got.merged ? snapshot(space) : "";
         if (live) setStep("ready");
       } catch {
         if (live) setStep("error");

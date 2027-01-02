@@ -23,21 +23,27 @@ export async function claim(id: SpaceId, code: string) {
   return data === true;
 }
 
-/** يجلب النسخة المحفوظة إلى المتصفح. تعديل لم يُرفع على النسخة نفسها يبقى */
-export async function pull(id: SpaceId): Promise<number> {
+/** يجلب النسخة المحفوظة إلى المتصفح. تعديل لم يُرفع على النسخة نفسها يبقى.
+    merged: شعارات كانت على هذا الجهاز قبل أول مزامنة وتنتظر الرفع */
+export async function pull(id: SpaceId): Promise<{ version: number; merged: boolean }> {
+  let merged = false;
   const { data, error } = await supabase.from("studio_states").select("data,version").eq("slug", id).maybeSingle();
   if (error) throw error;
-  if (!data) return 0;
+  if (!data) return { version: 0, merged };
   const local = read(spaceKeys(id).sync) as { version: number; dirty: boolean } | undefined;
   if (!(local?.dirty && local.version === data.version)) {
+    const mine = local ? [] : ((read(spaceKeys(id).logos) as { id: string }[] | undefined) ?? []);
     for (const p of PARTS) {
       const v = (data.data as Bundle)[p];
       if (v === undefined) localStorage.removeItem(spaceKeys(id)[p]);
       else localStorage.setItem(spaceKeys(id)[p], JSON.stringify(v));
     }
+    const theirs = ((data.data as Bundle).logos as { id: string }[] | undefined) ?? [];
+    const extra = mine.filter((l) => !theirs.some((t) => t.id === l.id));
+    if (extra.length) { localStorage.setItem(spaceKeys(id).logos, JSON.stringify([...theirs, ...extra])); merged = true; }
     markSync(id, data.version, false);
   }
-  return data.version;
+  return { version: data.version, merged };
 }
 
 let uploaded: Set<string> | undefined, fontSize = 0;
