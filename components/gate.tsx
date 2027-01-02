@@ -155,6 +155,7 @@ function Code({ space, email, done, out }: { space: SpaceId; email: string; done
       <p>هذه الصفحة خاصة. أدخل رمز التفعيل لربط <bdi>{email}</bdi> بها، مرة واحدة فقط.</p>
       <label className="field">رمز التفعيل<input dir="ltr" required value={code} autoComplete="one-time-code" onChange={(e) => setCode(e.target.value)} /></label>
       <button className="btn primary" disabled={busy}>فعّل</button>
+      <p>ما عندك رمز؟ <a href="/private"><u>اطلب الانضمام</u></a></p>
       <button type="button" className="btn small" onClick={out}>تسجيل الخروج</button>
       <p role="status">{msg}</p>
     </form>
