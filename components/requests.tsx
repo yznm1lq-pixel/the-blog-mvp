@@ -64,7 +64,7 @@ export function RequestTemplate({ space, open = false }: { space: SpaceId; open?
     setBusy(true); setMsg("نرسل…");
     const { data: auth } = await supabase.auth.getSession();
     const { data: row, error } = await supabase.from("studio_requests").insert({ slug: space, message: text.trim(), details, email: auth.session?.user.email ?? "" }).select("id").single();
-    if (error) { setBusy(false); return setMsg("ما وصل الطلب. جرّب مرة ثانية."); }
+    if (error) { setBusy(false); return setMsg(error.message.includes("request limit") ? "عندك طلبين مفتوحين، وهذا الحد. يتاح لك طلب جديد بعد ما يجهز واحد منها." : "ما وصل الطلب. جرّب مرة ثانية."); }
     const failed: string[] = [];
     for (const f of files) {
       const res = await supabase.from("studio_request_files").insert({ request_id: row.id, name: f.name, data: f.data });

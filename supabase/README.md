@@ -50,3 +50,5 @@ values ('maz', encode(sha256(convert_to(lower('الرمز-هنا'), 'utf8')), 'h
 ترحيل `early_access_pipeline`: الجوال ومراحل طلب التجربة المسبقة، ودالتا `early_trial` و`invite_trial`، ودخول صاحب الطلب مديراً لحسابه عبر `join_with_invite`.
 
 ترحيل `support_report_insert_columns`: مُرسل البلاغ لا يحدد حالته ولا تاريخه.
+
+ترحيل `account_controls_and_request_limits`: إيقاف وحذف الصفحات والمستخدمين (`studio_holds` ودوال `admin_*`)، وطلبان بالكثير لكل شخص.

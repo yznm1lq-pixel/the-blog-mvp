@@ -9,6 +9,7 @@ import { supabase } from "@/lib/supabase";
 const EXPLAIN: Record<string, string> = {
   "Invalid login credentials": "البريد أو كلمة المرور غير صحيحة.",
   "Email not confirmed": "البريد لم يؤكَّد بعد. افتح رسالة التأكيد.",
+  "User is banned": "حسابك موقوف. تواصل مع إدارة المدونة.",
   "User already registered": "هذا البريد مسجّل. اختر «دخول».",
   "Email address not authorized": "التسجيل الجديد متوقف مؤقتاً. تواصل مع من دعاك.",
   "email rate limit exceeded": "طلبات التسجيل كثيرة الآن. جرّب بعد ساعة.",
@@ -19,7 +20,7 @@ export type Session = { email: string; userId: string; saved: string; signOut: (
 
 /** لا يظهر محتوى الصفحة إلا لعضو مسجّل، بعد جلب بياناته */
 export function Gate({ space, children }: { space: SpaceId; children: (session: Session) => React.ReactNode }) {
-  const [step, setStep] = useState<"loading" | "login" | "code" | "ready" | "error">("loading");
+  const [step, setStep] = useState<"loading" | "login" | "code" | "held" | "ready" | "error">("loading");
   const [email, setEmail] = useState("");
   const [saved, setSaved] = useState("محفوظ");
   const [round, setRound] = useState(0);
@@ -46,7 +47,10 @@ export function Gate({ space, children }: { space: SpaceId; children: (session: 
           supabase.rpc("team_names", { p_slug: space }),
           pull(space),
         ]);
-        if (!member) return live && setStep("code");
+        if (!member) {
+          const held = await supabase.rpc("my_hold");
+          return live && setStep(held.data === true ? "held" : "code");
+        }
         define(space, row?.name ?? "صفحتك");
         setMe({ userId: user.id, mode: row?.mode === "personal" ? "personal" : "team", manager: mine.data?.role === "manager", name: mine.data?.name || (user.email ?? "").split("@")[0], team: (names.data as string[] | null) ?? [] });
         version.current = got.version;
@@ -116,6 +120,7 @@ export function Gate({ space, children }: { space: SpaceId; children: (session: 
       <header><h1>حساب خاص</h1><p className="muted">{SPACES[space]?.name}</p></header>
       {step === "login" && <Login path={`/${space}`} done={() => { setStep("loading"); setRound((r) => r + 1); }} />}
       {step === "code" && <Code space={space} email={email} done={() => { setStep("loading"); setRound((r) => r + 1); }} out={signOut} />}
+      {step === "held" && <div className="glass pad stack"><p>حسابكم موقوف مؤقتاً. تواصل مع إدارة المدونة.</p><button className="btn" onClick={signOut}>تسجيل الخروج</button></div>}
       {step === "error" && (
         <div className="glass pad stack">
           <p>تعذّر الوصول إلى حسابك. تأكد من الاتصال وجرّب مرة ثانية.</p>

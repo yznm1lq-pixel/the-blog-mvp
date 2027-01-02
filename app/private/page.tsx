@@ -11,7 +11,7 @@ import { supabase } from "@/lib/supabase";
 
 export default function PrivateDoor() {
   const router = useRouter();
-  const [state, setState] = useState<{ step: "loading" | "login" | "join" | "pick" | "error"; pages: SpaceId[]; admin: boolean }>({ step: "loading", pages: [], admin: false });
+  const [state, setState] = useState<{ step: "loading" | "login" | "join" | "pick" | "held" | "error"; pages: SpaceId[]; admin: boolean }>({ step: "loading", pages: [], admin: false });
   const [round, setRound] = useState(0);
   const [invite, setInvite] = useState("");
   // الرمز يُحفظ حتى لا يضيع لو مرّ العضو برسالة تأكيد البريد
@@ -44,7 +44,8 @@ export default function PrivateDoor() {
         rows?.forEach((r) => define(r.slug, r.name));
         if (!live) return;
       }
-      setState({ step: pages.length || admin ? "pick" : "join", pages, admin });
+      if (!pages.length && !admin && (await supabase.rpc("my_hold")).data === true) return live && setState({ step: "held", pages, admin });
+      if (live) setState({ step: pages.length || admin ? "pick" : "join", pages, admin });
     })();
     return () => { live = false; };
   }, [round, router]);
@@ -75,6 +76,7 @@ export default function PrivateDoor() {
           {state.admin && <Link className="glass pad admin-door" href="/admin">لوحة الإدارة</Link>}
         </nav>
       )}
+      {state.step === "held" && <div className="glass pad"><p>حسابكم موقوف مؤقتاً. تواصل مع إدارة المدونة.</p></div>}
       {state.step === "error" && <div className="glass pad stack"><p>تعذّر الوصول إلى حسابك.</p><button className="btn primary" onClick={again}>أعد المحاولة</button></div>}
       {state.step !== "login" && <button className="btn small" style={{ justifySelf: "center" }} onClick={signOut}>تسجيل الخروج</button>}
     </main>

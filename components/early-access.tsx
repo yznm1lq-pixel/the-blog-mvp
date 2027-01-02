@@ -10,7 +10,7 @@ const NEEDS = ["ألقى أفكار", "أكتب المحتوى", "أصمّمه",
 export function EarlyAccess() {
   const [form, setForm] = useState({ name: "", phone: "", email: "", who: "", note: "" });
   const [needs, setNeeds] = useState<string[]>([]);
-  const [state, setState] = useState<"" | "sending" | "done" | "failed" | "phone">("");
+  const [state, setState] = useState<"" | "sending" | "done" | "failed" | "phone" | "limit">("");
   // 0: زر فقط، 1: بيانات التواصل، 2: الأسئلة
   const [step, setStep] = useState<0 | 1 | 2>(0);
   useEffect(() => {
@@ -29,7 +29,7 @@ export function EarlyAccess() {
     setState("sending");
     const { error } = await supabase.from("early_access").insert({ name: form.name.trim(), phone: number, email: form.email.trim().toLowerCase(), who: form.who, needs: needs.join("، "), note: form.note.trim() });
     // البريد المسجّل من قبل يعني أن طلبه عندنا
-    setState(!error || error.code === "23505" ? "done" : "failed");
+    setState(!error || error.code === "23505" ? "done" : error.message.includes("request limit") ? "limit" : "failed");
   }
 
   if (state === "done") return <p className="mn-done" role="status">وصلنا طلبك. نتواصل معك على <bdi>{form.email}</bdi> أو على جوالك أول ما نفتح لك التجربة.</p>;
@@ -63,6 +63,7 @@ export function EarlyAccess() {
         </>
       )}
       {state === "phone" && <p className="wide" role="status">رقم الجوال غير صحيح. مثال: <bdi>0501234567</bdi></p>}
+      {state === "limit" && <p className="wide" role="status">هذا الرقم سجّل مرتين من قبل. طلبك عندنا ونتواصل معك.</p>}
       {state === "failed" && <p className="wide" role="status">ما وصل طلبك. تأكد من البريد وجرّب مرة ثانية.</p>}
     </form>
   );

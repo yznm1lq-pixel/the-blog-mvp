@@ -753,3 +753,4 @@ body { font-size: 17px; }
 .mn-open { justify-self: start; }
 .mn-early .btn.ghost-back { background: transparent; color: var(--on); }
 .message { white-space: pre-wrap; overflow-wrap: anywhere; }
+.btn.danger { border-color: #b3261e; color: #b3261e; }

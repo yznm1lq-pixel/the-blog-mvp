@@ -3,7 +3,7 @@ import type { Design } from "./design";
 import { NO_MARKS, type Marks } from "./logos.ts";
 import { SPACES, spaceKeys, type SpaceId } from "./spaces.ts";
 import { unify } from "./flow.ts";
-import { catOf, CATS, SAMPLE, SAMPLES, type Cat, type Content, type Identity } from "./rowad.ts";
+import { catOf, CATS, LESSON, SAMPLE, SAMPLES, type Cat, type Content, type Identity } from "./rowad.ts";
 
 export type Archived = { id: string; name: string; cat: Cat; at: string; design: Design };
 export type Planned = { id: string; title: string; date: string; status: "idea" | "writing" | "design" | "review" | "ready" | "published"; assignee?: string; draft?: string; note?: string; by?: string };
@@ -16,8 +16,11 @@ export type Saved = { archive?: Archived[]; plan?: Planned[]; ideas?: Idea[]; dr
 export function readState(raw: unknown, space: SpaceId = "rowad"): Saved {
   const old = (raw && typeof raw === "object" ? raw : {}) as Partial<Saved> & { content?: Content; design?: Design };
   const typed = old.content && old.content.title !== SAMPLE.title ? old.content : undefined;
-  const sample = (id: Cat): Content => ({ ...SAMPLES[id], program: SPACES[space].program });
-  const contents = Object.fromEntries(CATS.map(({ id }) => [id, { ...sample(id), ...(old.contents?.[id] ?? typed ?? { programLogo: old.content?.programLogo ?? "" }) }])) as Record<Cat, Content>;
+  const sample = (id: Cat): Content => ({ ...(space === "yazan" && id === "knowledge" ? LESSON : SAMPLES[id]), program: SPACES[space].program });
+  // المثال القديم الذي ما تغيّر يُستبدل بمثال الصفحة نفسها
+  const stored = { ...old.contents } as Partial<Record<Cat, Content>>;
+  if (space === "yazan" && stored.knowledge?.title === SAMPLE.title) delete stored.knowledge;
+  const contents = Object.fromEntries(CATS.map(({ id }) => [id, { ...sample(id), ...(stored[id] ?? typed ?? { programLogo: old.content?.programLogo ?? "" }) }])) as Record<Cat, Content>;
   const designs = old.designs ?? (old.design ? { [catOf(old.design.family)]: old.design } : {});
   const cat = old.cat ?? (old.design ? catOf(old.design.family) : "workshop");
   // البنك والمسار والمحبرة قائمة واحدة: المحفوظ القديم يُنقل إليها

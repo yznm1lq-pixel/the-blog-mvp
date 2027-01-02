@@ -4,6 +4,7 @@ import { SIZES } from "./design.ts";
 import { applyMarks, NO_MARKS, type Marks, type SavedLogo } from "./logos.ts";
 import type { Roles } from "./types";
 
+import { chunks } from "./lessons.ts";
 export type Identity = {
   /** ألوان الصفحات غير رواد. غيابها يعني ألوان رواد الثابتة */
   colors?: { primary: string; secondary: string; accent?: string; ink?: string; bg?: string };
@@ -657,7 +658,46 @@ export const SAMPLES: Record<Cat, Content> = {
   session: { ...SAMPLE, title: "قصص من بدايات المشاريع", body: "## البداية\nكيف وُلدت الفكرة\n\n## التحديات\nأصعب قرار في الطريق\n\n## الدروس\nما كان سيفعله بشكل مختلف\n\n## أسئلة الحضور\nحوار مفتوح مع الضيف\n\n> كل رحلة تبدأ بخطوة", closing: "احضر واسأل الضيف مباشرة" },
 };
 
-export const TEMPLATES: { id: string; cat: Cat; name: string; note: string; mode: Mode; make: Make }[] = [
+/* ───── رحلة مهندس: قالب خاص بيزن، ألوانه من هويته ───── */
+export const LESSON: Content = { ...SAMPLE, kind: "slides", tag: "الدرس الثاني", title: "كيف يعمل قادات بلدنا في عشرات المناصب بكفاءة مذهلة؟", presenter: "يزن القحطاني", date: "", photo: "", cover: "", closing: "شاركني: وش أكثر درس فادك في رحلتك؟", body: "أهلاً بك في رحلة مهندس.\nخلال هذه الرحلة سأشارك الدروس التي تعلمتها، لعلها تفيدك كطالب أو مهندس في بداياتك.\n١-الالتزام والانضباط في العمل\nتجد هؤلاء القيادات لديهم جداول أعمال واضحة ودقيقة، والتزام عال في أداء أعمالهم في وقتها المحدد." };
+
+/** التوقيع: صورة الكاتب واسمه في شريط يلتصق باليمين */
+const signature = (c: Content, fill: string, fg: string): El[] => [
+  rect(700, 1165, 420, 112, fill, { radius: 56 }),
+  ...(c.photo ? [pic(c.photo, 956, 1177, 88, 88, { radius: 44 })] : [oval(956, 1177, 88, 88, "accent")]),
+  text("كتابة:", 730, 1180, 206, 38, 24, { fill: fg }),
+  head(c.presenter, 730, 1216, 206, 48, 30, { fill: fg }),
+];
+const lesson: Make = (c) => {
+  const photo = c.cover;
+  const ink = photo ? "white" : "fg";
+  // فوق الصورة طبقة من اللون الأساسي حتى يبقى النص مقروءاً
+  const over = photo ? [pic(photo, 0, 0, 1080, 1350), rect(0, 0, 1080, 1350, "#241a14", { opacity: 0.68 })] : [];
+  const title = (y: number, h: number, size: number): El[] => [
+    ...pill("رحلة مهندس", 990, 90, 28, "primary", "#ffffff"),
+    text(c.tag, 90, y, 900, 56, 34, { weight: 700, fill: photo ? "accent" : "secondary" }),
+    head(c.title, 90, y + 66, 900, h, size, { fill: ink }),
+    rect(90, y + h + 90, 900, 4, "accent"),
+    ...(c.date ? [text(c.date, 90, y + h + 104, 900, 46, 26, { fill: ink })] : []),
+  ];
+  if (c.kind === "image") return [{ els: [...over, ...title(200, 270, 66), text(c.body, 90, 640, 900, 490, 36, { fill: ink, lh: 1.85 }), ...signature(c, "primary", "#ffffff")] }];
+  const parts = chunks(c.body);
+  return [
+    { els: [...over, ...title(430, 420, 92), ...signature(c, "primary", "#ffffff")] },
+    ...parts.map((p, i): Page => ({ els: [
+      text(`${c.tag}`, 500, 90, 490, 48, 28, { weight: 700, fill: "secondary" }),
+      text(`${i + 1} / ${parts.length}`, 90, 90, 300, 48, 28, { align: "left", fill: "secondary" }),
+      rect(90, 160, 900, 3, "accent"),
+      ...(p.h ? [head(p.h, 90, 230, 900, 180, 60, { fill: "primary" })] : []),
+      ...(p.body ? [text(p.body, 90, p.h ? 450 : 250, 900, p.h ? 640 : 840, 46, { lh: 1.9 })] : []),
+      ...signature(c, "soft", "fg"),
+    ] })),
+    { bg: "primary", els: [head(c.closing, 110, 420, 860, 360, 78, { align: "center", ...white }), text("رحلة مهندس", 110, 830, 860, 60, 34, { align: "center", ...white }), ...signature(c, "bg", "fg")] },
+  ];
+};
+
+export const TEMPLATES: { id: string; cat: Cat; name: string; note: string; mode: Mode; make: Make; space?: string }[] = [
+  { id: "lesson", cat: "knowledge", name: "رحلة مهندس", note: "دروس على شرائح بتوقيعك", mode: "light", make: lesson, space: "yazan" },
   { id: "workshop", cat: "workshop", name: "إعلان ورشة", note: "بصورة المقدّم مفرغة", mode: "light", make: workshop },
   { id: "workshop-ticket", cat: "workshop", name: "ورشة: تذكرة", note: "لوح متدرج ومحاور في بطاقات", mode: "light", make: workshopTicket },
   { id: "session", cat: "session", name: "جلسة: متقابلان", note: "الضيف والمحاور وجهاً لوجه", mode: "light", make: session },

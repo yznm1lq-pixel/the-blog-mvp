@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Dashboard, type PageStat } from "@/components/dashboard";
+import { AccountsAdmin } from "@/components/accounts-admin";
 import { EarlyList, type Early } from "@/components/early-admin";
 import { day, RequestFiles, STATUS, type Row } from "@/components/requests";
 import { placeLink } from "@/lib/place";
@@ -21,7 +22,7 @@ const TABS = [
   { id: "feedback", tone: "mint", label: "تقييمات" },
   { id: "reports", tone: "cobalt", label: "بلاغات الدعم" },
   { id: "early", tone: "pink", label: "تجربة مسبقة" },
-  { id: "accounts", tone: "violet", label: "حسابات فعّالة" },
+  { id: "accounts", tone: "violet", label: "الحسابات" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
@@ -152,14 +153,7 @@ export default function Admin() {
 
         {tab === "early" && <EarlyList list={data.early} joined={(email) => data.accounts.some((a) => a.email.toLowerCase() === email && a.pages)} reload={load} />}
 
-        {tab === "accounts" && (
-          <>
-            <p className="muted">الفعّال: دخل أو عدّل خلال آخر 30 يوماً. المجموع {data.accounts.length}.</p>
-            <ul className="cards">{data.accounts.map((a) => (
-              <li key={a.email}><strong><bdi>{a.email}</bdi></strong><span>{a.pages}</span><span className="muted">{a.last_seen ? `آخر نشاط ${day(a.last_seen)}` : "ما دخل بعد"}</span><span className="chip">{active(a) ? "فعّال" : "خامل"}</span></li>
-            ))}</ul>
-          </>
-        )}
+        {tab === "accounts" && <AccountsAdmin changed={load} />}
       </section>
       )}
     </main>

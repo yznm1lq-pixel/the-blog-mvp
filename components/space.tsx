@@ -122,7 +122,11 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
 
   if (!state) return <div className="boot" role="status">لحظة…</div>;
   const { identity: who, marks } = state;
-  const cat = open ?? state.cat;
+  // الصفحة صاحبة القوالب الخاصة لا ترى غيرها
+  const mine = TEMPLATES.filter((t) => (SPACES[space].own ? t.space === space : !t.space));
+  const cats = CATS.filter((x) => mine.some((t) => t.cat === x.id));
+  const chosen = cats.length === 1 ? cats[0].id : open;
+  const cat = chosen ?? state.cat;
   const roles = rolesOf(who);
   const c = state.contents[cat], design = state.designs[cat];
   const setMarks = (p: Partial<Marks>) => setState((s) => s && { ...s, marks: { ...s.marks, ...p } });
@@ -195,9 +199,9 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
 
   async function photo(key: "photo" | "cover" | "hostPhoto", file?: File) {
     if (!file) return;
-    setStatus(key !== "cover" ? "نفرّغ خلفية الصورة… أول مرة تأخذ وقتاً أطول." : "نرفع الصورة…");
+    setStatus(key !== "cover" && space !== "yazan" ? "نفرّغ خلفية الصورة… أول مرة تأخذ وقتاً أطول." : "نرفع الصورة…");
     try {
-      content({ [key]: key !== "cover" ? await person(file) : await saveImage(file) });
+      content({ [key]: key !== "cover" && !(space === "yazan" && key === "photo") ? await person(file) : await saveImage(file) });
       setStatus("الصورة جاهزة.");
     } catch {
       setStatus("تعذّرت معالجة الصورة. جرّب صورة أوضح بصيغة PNG أو JPG.");
@@ -250,7 +254,7 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
       )}
       <div className="fields one">
         {field("العنوان", "title")}
-        {cat === "knowledge" && <>{field("التصنيف", "tag")}{field("الكاتب", "presenter")}{field("التاريخ", "date")}</>}
+        {cat === "knowledge" && <>{field(space === "yazan" ? "رقم الدرس" : "التصنيف", "tag")}{field("الكاتب", "presenter")}{field("التاريخ", "date")}</>}
         {cat === "workshop" && <>{field("نوع الفعالية", "event")}{field("المقدّم", "presenter")}{field("نبذة المقدّم", "bio")}</>}
         {cat === "session" && <>{field("الضيف", "presenter")}{field("نبذة الضيف", "bio")}{field("اسم المحاور", "host")}{field("نبذة المحاور", "hostBio")}</>}
         {cat !== "knowledge" && <>{field("التاريخ", "date")}{field("الوقت", "time")}{field("المكان", "place")}</>}
@@ -261,7 +265,8 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
       {cat === "workshop" && picker("photo", "صورة المقدّم", "نفرّغ خلفيتها تلقائياً داخل متصفحك.")}
       {cat === "session" && picker("photo", "صورة الضيف", "نفرّغ خلفيتها تلقائياً داخل متصفحك.")}
       {cat === "session" && picker("hostPhoto", "صورة المحاور", "تتفرغ تلقائياً.")}
-      {cat === "knowledge" && picker("cover", "صورة الغلاف", "تظهر في إطارات الصور بالقوالب.")}
+      {cat === "knowledge" && picker("cover", "صورة الغلاف", space === "yazan" ? "اختيارية، تظهر خلف العنوان." : "تظهر في إطارات الصور بالقوالب.")}
+      {space === "yazan" && picker("photo", "صورتك في التوقيع", "دائرة صغيرة جنب اسمك.")}
       {cat === "session" && (
         <details>
           <summary>محطات الضيف</summary>
@@ -459,11 +464,11 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
 
       {view === "design" && (templates ? (
         <>
-          <div className="seg cats" role="group" aria-label="اختر نوع المحتوى">
-            {CATS.map((x) => <button key={x.id} aria-pressed={open === x.id} onClick={() => { setStatus(""); setOpen(x.id); setState((s) => s && { ...s, cat: x.id }); }}>{x.name}</button>)}
-          </div>
-          {!open && <p className="muted" style={{ textAlign: "center" }}>اختر نوع المحتوى عشان تظهر القوالب.</p>}
-          {!open && (drafts.some((d) => d.title) || unwritten.length > 0) && (
+          {cats.length > 1 && <div className="seg cats" role="group" aria-label="اختر نوع المحتوى">
+            {cats.map((x) => <button key={x.id} aria-pressed={chosen === x.id} onClick={() => { setStatus(""); setOpen(x.id); setState((s) => s && { ...s, cat: x.id }); }}>{x.name}</button>)}
+          </div>}
+          {!chosen && <p className="muted" style={{ textAlign: "center" }}>اختر نوع المحتوى عشان تظهر القوالب.</p>}
+          {!chosen && (drafts.some((d) => d.title) || unwritten.length > 0) && (
             <section className="glass pad stack">
               <h2>من المحبرة والبنك</h2>
               <ul className="items">{drafts.filter((d) => d.title).slice(0, 6).map((d) => (
@@ -473,7 +478,7 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
               ))}</ul>
             </section>
           )}
-          {open && (
+          {chosen && (
             <>
               <StudioView
                 key={`${cat}-${round}-${logoData.length}`}
@@ -481,7 +486,7 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
                 updateItem={saveDesign}
                 item={{ id: space, title: c.title, body: c.body, design }}
                 kit={{
-                  choices: TEMPLATES.filter((t) => t.cat === cat),
+                  choices: mine.filter((t) => t.cat === cat),
                   build: (family, size, mode) => buildRowad(family, c, who, size, mode, marks, logos),
                   fillSlot: async (file, slot) => (slot === "pop" ? person(file) : saveImage(file)),
                   title: TITLES[cat],
