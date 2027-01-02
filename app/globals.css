@@ -377,3 +377,17 @@ input[type="checkbox"] { width: auto; }
 .gate header { text-align: center; }
 .gate h1 { font: 800 34px var(--head); margin: 0; }
 @media (max-width: 1150px) { .rowad .studio { grid-template-columns: minmax(0, 1fr); } }
+
+.menu { position: relative; }
+.menu summary { list-style: none; cursor: pointer; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu > div { position: absolute; inset-inline-end: 0; top: calc(100% + 8px); z-index: 20; display: grid; min-width: 160px; padding: 6px; border-radius: 16px; background: #fff; }
+.menu > div a { padding: 10px 14px; border-radius: 10px; font-weight: 700; }
+.menu > div a:hover, .menu > div a:focus-visible { background: rgba(0, 0, 0, 0.06); }
+.doors { display: grid; gap: 12px; }
+.doors a { font: 800 20px var(--head); text-align: center; }
+.ask { border-top: 1px solid var(--line, #ddd); padding-top: 16px; }
+.fold .ask { border: 0; padding: 0; }
+.ask-thumb { max-height: 56px; border-radius: 8px; }
+.ask-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.ask-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line, #ddd); border-radius: 14px; overflow-wrap: anywhere; }

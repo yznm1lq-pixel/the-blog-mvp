@@ -26,7 +26,13 @@ export default function Landing() {
           <a className="btn small" href="#features">المميزات</a>
           <a className="btn small" href="#plans">الباقات</a>
           <Link className="btn small" href="/nashrat">النشرات</Link>
-          <Link className="btn small" href="/account">دخول</Link>
+          <details className="menu">
+            <summary className="btn small">دخول</summary>
+            <div className="glass">
+              <Link href="/account">المنصة</Link>
+              <Link href="/private">حساب خاص</Link>
+            </div>
+          </details>
           <Link className="btn primary small" href="/start">ابدأ التجربة</Link>
         </span>
       </nav>
@@ -77,7 +83,7 @@ export default function Landing() {
 
       <footer className="site-foot">
         <span>المدونة، منصة صناعة المحتوى</span>
-        <span className="row"><Link href="/start">ابدأ</Link><Link href="/nashrat">النشرات</Link><Link href="/account">دخول</Link></span>
+        <span className="row"><Link href="/start">ابدأ</Link><Link href="/nashrat">النشرات</Link><Link href="/account">دخول المنصة</Link><Link href="/private">حساب خاص</Link></span>
       </footer>
       <Support />
     </main>

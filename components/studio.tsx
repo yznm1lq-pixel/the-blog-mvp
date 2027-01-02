@@ -16,7 +16,7 @@ type Drag = { id: string; mode: "move" | "resize"; px: number; py: number; start
 export type Choice = { id: string; name: string; note: string; mode: Mode };
 type Kit = { choices: Choice[]; build: (family: string, size: Design["size"], mode?: Mode) => Design; title: string; hint: React.ReactNode; fillSlot?: (file: File, slot: "fill" | "pop") => Promise<string>;
   /** حقول المحتوى داخل لوحة الشريحة، وبصمة ما يُبنى منه التصميم، والشعارات المتاحة */
-  sidebar?: React.ReactNode; source?: string; logos?: { name: string; src: string; ratio: number }[];
+  sidebar?: React.ReactNode; footer?: React.ReactNode; source?: string; logos?: { name: string; src: string; ratio: number }[];
 };
 type ViewProps = { item: Pick<Item, "id" | "title" | "body" | "design">; brand: Brand; updateItem: (id: string, p: { design: Design }) => void; kit: Kit };
 
@@ -305,6 +305,7 @@ export function StudioView({ item, brand, updateItem, kit }: ViewProps) {
             );
           })}
         </div>
+        {kit.footer}
       </section>
       {kit.sidebar && <aside className="glass pad stack panel"><h2>محتوى الشريحة</h2>{kit.sidebar}</aside>}
       </div>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { Session } from "@/components/gate";
+import { RequestTemplate } from "@/components/requests";
 import { useCallback, useEffect, useState } from "react";
 import { StudioView } from "@/components/studio";
 import { cutout } from "@/lib/cutout";
@@ -255,6 +256,8 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
         </div>
       </details>
 
+      {SPACES[space].templates ? (
+        <>
       <details className="glass pad fold">
         <summary>اختر نوع المحتوى{open && <span className="chip">{CATS.find((x) => x.id === open)!.name}</span>}</summary>
         <div className="seg cats" role="group" aria-label="قسم المحتوى">
@@ -277,8 +280,19 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
             sidebar: form,
             source,
             logos,
+            footer: <RequestTemplate space={space} />,
           }}
         />
+      )}
+        </>
+      ) : (
+        <details className="glass pad fold">
+          <summary>القوالب</summary>
+          <div className="stack">
+            <p>ما فيه قوالب بعد. صف لنا اللي تبيه ونصممه لك.</p>
+            <RequestTemplate space={space} />
+          </div>
+        </details>
       )}
     </main>
   );

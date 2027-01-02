@@ -88,7 +88,7 @@ export function Gate({ space, children }: { space: SpaceId; children: (session: 
   return (
     <main className="rowad gate">
       <header><h1>حساب خاص</h1><p className="muted">{SPACES[space].name}</p></header>
-      {step === "login" && <Login space={space} done={() => { setStep("loading"); setRound((r) => r + 1); }} />}
+      {step === "login" && <Login path={`/${space}`} done={() => { setStep("loading"); setRound((r) => r + 1); }} />}
       {step === "code" && <Code space={space} email={email} done={() => { setStep("loading"); setRound((r) => r + 1); }} out={signOut} />}
       {step === "error" && (
         <div className="glass pad stack">
@@ -100,7 +100,7 @@ export function Gate({ space, children }: { space: SpaceId; children: (session: 
   );
 }
 
-function Login({ space, done }: { space: SpaceId; done: () => void }) {
+export function Login({ path, done }: { path: string; done: () => void }) {
   const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -111,7 +111,7 @@ function Login({ space, done }: { space: SpaceId; done: () => void }) {
     setBusy(true); setMsg("");
     const res = mode === "in"
       ? await supabase.auth.signInWithPassword({ email, password })
-      : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${location.origin}/${space}` } });
+      : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${location.origin}${path}` } });
     setBusy(false);
     if (res.error) setMsg(explain(res.error.message));
     else if (res.data.session) done();
