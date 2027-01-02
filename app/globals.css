@@ -371,10 +371,6 @@ input[type="checkbox"] { width: auto; }
 .wordmark canvas { max-width: 100%; max-height: 260px; height: auto; width: auto; }
 
 /* الصفحات الخاصة: الترحيب، الأقسام المطوية، الدخول */
-.greet { --c: var(--tangerine); display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; padding: 22px 26px; margin-top: 12px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); color: var(--ink); position: relative; }
-.greet h1 { font: 700 clamp(40px, 7vw, 68px)/1.15 var(--head); margin: 0; }
-.greet p { margin: 4px 0 0; font-size: 19px; }
-.greet time { font: 800 clamp(26px, 4vw, 38px) var(--head); font-variant-numeric: tabular-nums; }
 .rowad .fold { padding-block: 0; }
 .rowad .fold > summary { display: flex; align-items: center; gap: 12px; margin: 0; padding-block: 16px; font: 700 18px var(--head); list-style: none; }
 .rowad .fold > summary::-webkit-details-marker { display: none; }
@@ -603,12 +599,6 @@ body { font-size: 17px; }
 [data-theme="dark"] .entity .on-light { display: none; }
 [data-theme="dark"] .entity .on-dark { display: inline; }
 [data-theme="dark"] .entity.one { background: #f3f1ea; border-radius: 10px; padding: 4px 6px; }
-.greet-logo { margin-inline-start: auto; align-self: center; }
-.greet-logo:empty { display: none; }
-.greet-logo .entity img { max-height: 84px; max-width: 200px; }
-.saying { order: 5; flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; border-top: 1px dashed var(--line); padding-top: 12px; }
-.greet .saying { margin: 0; font-size: 19px; }
-.saying b { background: var(--lime); color: var(--on); border-radius: 999px; padding: 0 12px; font-size: 14px; }
 
 /* واجهة المكتب */
 .dash { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 14px; }
@@ -683,5 +673,20 @@ body { font-size: 17px; }
   .dash .figures { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pipe { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .dash-ideas form { grid-template-columns: minmax(0, 1fr); }
-  .greet-logo .entity img { max-height: 56px; max-width: 140px; }
+}
+
+/* بطاقة الترحيب: اسمك يمين، والوقت والتاريخ يسار، و«يقولون» تحتهم */
+.greet { --c: var(--tangerine); position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 24px; align-items: center; margin-top: 12px; padding: 24px 28px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); color: var(--ink); }
+.greet h1 { font: 700 clamp(38px, 6vw, 60px)/1.2 var(--head); }
+.greet p { margin: 0; font-size: 19px; }
+.greet-who { display: grid; justify-items: start; gap: 6px; min-width: 0; }
+.greet-when { display: grid; justify-items: center; gap: 2px; text-align: center; padding-inline-start: 28px; border-inline-start: 1.5px solid var(--line); }
+.greet-when b { font: 700 clamp(38px, 5vw, 54px)/1.15 var(--head); font-variant-numeric: tabular-nums; }
+.greet-when span { font-weight: 700; font-size: 16px; }
+.greet-when small { color: var(--mute); font-size: 14px; }
+.greet .saying { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; border-top: 1px dashed var(--line); padding-top: 14px; }
+.saying b { background: var(--lime); color: var(--on); border-radius: 999px; padding: 2px 16px; font: 400 22px/1.5 var(--logo); }
+@media (max-width: 640px) {
+  .greet { grid-template-columns: minmax(0, 1fr); padding: 20px; }
+  .greet-when { justify-items: start; text-align: start; padding-inline-start: 0; border-inline-start: 0; border-top: 1px solid var(--line); padding-top: 12px; }
 }

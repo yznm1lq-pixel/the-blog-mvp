@@ -42,19 +42,23 @@ const NAV = [["", "مكتبي"], ["ideas", "الأفكار"], ["write", "الم�
 const hash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return h.toString(36); };
 
 /** التحية والساعة */
-function Greeting({ name, who, logo }: { name: string; who: string; logo: React.ReactNode }) {
+function Greeting({ name, who }: { name: string; who: string }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 10_000); return () => clearInterval(t); }, []);
+  const date = (calendar: string, o: Intl.DateTimeFormatOptions) => now.toLocaleDateString(`ar-SA-u-nu-latn-ca-${calendar}`, o);
   return (
     <section className="greet">
-      <div>
+      <div className="greet-who">
         <h1>{now.getHours() < 12 ? "صباح الإبداع" : "مساء الإبداع"}</h1>
         <p>أهلاً ب{/^[\u0600-\u06FF]/.test(name) ? "" : "ـ"}{name}</p>
         <span className="chip">{who}</span>
       </div>
-      {logo}
+      <time className="greet-when" dateTime={now.toISOString()}>
+        <b>{now.toLocaleTimeString("ar-SA-u-nu-latn", { hour: "numeric", minute: "2-digit" })}</b>
+        <span>{date("gregory", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</span>
+        <small>{date("islamic-umalqura", { day: "numeric", month: "long", year: "numeric" })}</small>
+      </time>
       <p className="saying"><b>يقولون</b>{saying(now.toLocaleDateString("en-CA"))}</p>
-      <time dateTime={now.toISOString()}>{now.toLocaleTimeString("ar-SA-u-nu-latn", { hour: "numeric", minute: "2-digit" })}</time>
     </section>
   );
 }
@@ -349,7 +353,7 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
         </div>
       ) : (
         <>
-          <Greeting name={who.name} who={`${session.name}، ${session.manager ? "مدير الحساب" : "عضو"}`} logo={<span className="greet-logo"><EntityLogo dark={who.logo} light={who.logoLight} /></span>} />
+          <Greeting name={who.name} who={`${session.name}، ${session.manager ? "مدير الحساب" : "عضو"}`} />
           <Board plan={plan} ideas={ideas} occasions={own} today={today} write={writeIdea} addIdea={(text, note) => setState((s) => s && { ...s, ideas: [{ id: `i${Date.now().toString(36)}`, text, by: session.name, ...(note ? { note } : {}) }, ...(s.ideas ?? [])] })} />
           <MyDesk plan={plan} name={session.name} manager={session.manager} today={today} />
           {GROUPS.map((g) => (
