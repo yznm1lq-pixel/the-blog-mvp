@@ -38,3 +38,5 @@ values ('maz', encode(sha256(convert_to(lower('الرمز-هنا'), 'utf8')), 'h
 ترحيل `profiles_space_mode_member_cap`: ملف لكل عضو (`profile_save` لصاحبه فقط)، ونوع الحساب شخصي أو فريق (`set_space_mode`)، وحد خمسة أعضاء يفرضه مشغّل `cap_members` على كل طرق الإضافة.
 
 ترحيل `invite_shows_identity_name`: صفحة الدعوة تعرض اسم الجهة كما هو في هويتها.
+
+ترحيل `admin_pages_summary`: دالة `admin_pages` ترجع للأدمن أعداداً لكل صفحة، بدون المحتوى.

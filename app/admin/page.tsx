@@ -3,6 +3,7 @@
 // لوحة صاحب المنصة. الحماية الفعلية في قاعدة البيانات: غير الأدمن لا يقرأ شيئاً
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { Dashboard, type PageStat } from "@/components/dashboard";
 import { day, STATUS, type Row } from "@/components/requests";
 import { supabase } from "@/lib/supabase";
 
@@ -11,7 +12,7 @@ type Note = { id: number; email: string; slug: string; rating: number; message: 
 type Report = { id: number; kind: string; message: string; page: string; user_name: string; created_at: string };
 type Early = { id: number; name: string; email: string; note: string; status: "new" | "done"; created_at: string };
 type Account = { email: string; pages: string; joined: string; last_seen: string | null };
-type Data = { joins: Join[]; requests: Row[]; feedback: Note[]; reports: Report[]; early: Early[]; accounts: Account[]; spaces: { slug: string; name: string }[] };
+type Data = { joins: Join[]; requests: Row[]; feedback: Note[]; reports: Report[]; early: Early[]; accounts: Account[]; spaces: { slug: string; name: string }[]; pages: PageStat[] };
 
 const TABS = [
   { id: "joins", tone: "tangerine", label: "طلبات انضمام" },
@@ -29,7 +30,7 @@ const active = (a: Account) => !!a.last_seen && Date.now() - Date.parse(a.last_s
 export default function Admin() {
   const [step, setStep] = useState<"loading" | "denied" | "ready" | "error">("loading");
   const [data, setData] = useState<Data | null>(null);
-  const [tab, setTab] = useState<Tab>("joins");
+  const [tab, setTab] = useState<Tab | "home">("home");
   const [msg, setMsg] = useState("");
 
   const load = useCallback(async () => {
@@ -39,10 +40,10 @@ export default function Admin() {
     if (admin.error) return setStep("error");
     if (admin.data !== true) return setStep("denied");
     const newest = (table: string) => supabase.from(table).select("*").order("created_at", { ascending: false }).limit(200);
-    const all = await Promise.all([newest("studio_joins"), newest("studio_requests"), newest("studio_feedback"), newest("support_reports"), newest("early_access"), supabase.rpc("admin_accounts"), supabase.from("studio_spaces").select("slug,name").neq("slug", "admin").order("created_at")]);
+    const all = await Promise.all([newest("studio_joins"), newest("studio_requests"), newest("studio_feedback"), newest("support_reports"), newest("early_access"), supabase.rpc("admin_accounts"), supabase.from("studio_spaces").select("slug,name").neq("slug", "admin").order("created_at"), supabase.rpc("admin_pages")]);
     if (all.some((r) => r.error)) return setStep("error");
-    const [joins, requests, feedback, reports, early, accounts, spaces] = all.map((r) => r.data) as [Join[], Row[], Note[], Report[], Early[], Account[], Data["spaces"]];
-    setData({ joins, requests, feedback, reports, early, accounts, spaces });
+    const [joins, requests, feedback, reports, early, accounts, spaces, pages] = all.map((r) => r.data) as [Join[], Row[], Note[], Report[], Early[], Account[], Data["spaces"], PageStat[]];
+    setData({ joins, requests, feedback, reports, early, accounts, spaces, pages });
     setStep("ready");
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -80,6 +81,16 @@ export default function Admin() {
   const average = data.feedback.length ? (data.feedback.reduce((a, b) => a + b.rating, 0) / data.feedback.length).toFixed(1) : "";
   const name = (slug: string) => data.spaces.find((s) => s.slug === slug)?.name ?? slug;
 
+  const go = (t: string) => { setTab(t as Tab | "home"); setMsg(""); };
+  const waiting = TABS.filter((t) => t.id === "joins" || t.id === "requests" || t.id === "feedback" || t.id === "early").map((t) => ({ tab: t.id, tone: t.tone, label: t.label, n: count[t.id] }));
+  const events = [
+    ...data.joins.map((x) => ({ created_at: x.created_at, tab: "joins", text: `طلب انضمام من ${x.name}` })),
+    ...data.requests.map((x) => ({ created_at: x.created_at, tab: "requests", text: `طلب قالب: ${name(x.slug)}` })),
+    ...data.feedback.map((x) => ({ created_at: x.created_at, tab: "feedback", text: `تقييم ${x.rating} من 5: ${name(x.slug)}` })),
+    ...data.reports.map((x) => ({ created_at: x.created_at, tab: "reports", text: `بلاغ: ${x.kind}` })),
+    ...data.early.map((x) => ({ created_at: x.created_at, tab: "early", text: `تسجيل تجربة مسبقة: ${x.name}` })),
+  ].sort((a, b) => b.created_at.localeCompare(a.created_at));
+
   return (
     <main className="rowad">
       <header className="row between">
@@ -87,15 +98,14 @@ export default function Admin() {
         <div className="row"><button className="btn small" onClick={load}>حدّث</button><Link className="btn small" href="/private">صفحاتي</Link></div>
       </header>
 
-      <div className="stats" role="tablist" aria-label="أقسام الإدارة">
-        {TABS.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => { setTab(t.id); setMsg(""); }} style={{ "--c": `var(--${t.tone})` } as React.CSSProperties}>
-            <b>{count[t.id]}</b><span>{t.label}</span>
-          </button>
-        ))}
-      </div>
+      <nav className="appnav" aria-label="لوحة الإدارة">
+        <button aria-current={tab === "home" ? "page" : undefined} onClick={() => go("home")}>الداشبورد</button>
+        {TABS.map((t) => <button key={t.id} aria-current={tab === t.id ? "page" : undefined} onClick={() => go(t.id)}>{t.label}{count[t.id] ? ` (${count[t.id]})` : ""}</button>)}
+      </nav>
       <p role="status">{msg}</p>
+      {tab === "home" && <Dashboard pages={data.pages} waiting={waiting} events={events} feedback={data.feedback} activity={[data.joins, data.requests, data.feedback, data.reports, data.early]} users={data.accounts.length} active={count.accounts} open={go} />}
 
+      {tab !== "home" && (
       <section className="glass pad stack">
         {tab === "joins" && (data.joins.length ? (
           <ul className="cards">{data.joins.map((j) => <JoinCard key={j.user_id} join={j} spaces={data.spaces}
@@ -151,6 +161,7 @@ export default function Admin() {
           </>
         )}
       </section>
+      )}
     </main>
   );
 }
