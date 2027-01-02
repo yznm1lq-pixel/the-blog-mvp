@@ -38,16 +38,18 @@ export function Gate({ space, children }: { space: SpaceId; children: (session: 
         const user = data.session?.user;
         if (!user) return live && setStep("login");
         setEmail(user.email ?? "");
-        if (!(await isMember(space))) return live && setStep("code");
-        const { data: row } = await supabase.from("studio_spaces").select("name,mode").eq("slug", space).maybeSingle();
-        define(space, row?.name ?? "صفحتك");
         setMediaStudio(space);
-        const [mine, names] = await Promise.all([
+        // كلها معاً حتى تفتح الصفحة أسرع. غير العضو ترجع له القاعدة فارغة
+        const [member, { data: row }, mine, names, got] = await Promise.all([
+          isMember(space),
+          supabase.from("studio_spaces").select("name,mode").eq("slug", space).maybeSingle(),
           supabase.from("studio_members").select("role,name").eq("slug", space).eq("user_id", user.id).maybeSingle(),
           supabase.rpc("team_names", { p_slug: space }),
+          pull(space),
         ]);
+        if (!member) return live && setStep("code");
+        define(space, row?.name ?? "صفحتك");
         setMe({ userId: user.id, mode: row?.mode === "personal" ? "personal" : "team", manager: mine.data?.role === "manager", name: mine.data?.name || (user.email ?? "").split("@")[0], team: (names.data as string[] | null) ?? [] });
-        const got = await pull(space);
         version.current = got.version;
         last.current = got.version && !got.merged ? snapshot(space) : "";
         if (live) setStep("ready");

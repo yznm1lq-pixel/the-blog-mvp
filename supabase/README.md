@@ -36,3 +36,5 @@ values ('maz', encode(sha256(convert_to(lower('الرمز-هنا'), 'utf8')), 'h
 ترحيل `team_roles_and_invites`: لكل عضو دور (`manager` أو `member`)، ومدير الصفحة يدعو برابط (`studio_invites`) ويقبل ويزيل عبر دوال `team_*`. أول معتمد في صفحة يصير مديرها. اعتماد المحتوى من المدير مقيد في الواجهة فقط.
 
 ترحيل `profiles_space_mode_member_cap`: ملف لكل عضو (`profile_save` لصاحبه فقط)، ونوع الحساب شخصي أو فريق (`set_space_mode`)، وحد خمسة أعضاء يفرضه مشغّل `cap_members` على كل طرق الإضافة.
+
+ترحيل `invite_shows_identity_name`: صفحة الدعوة تعرض اسم الجهة كما هو في هويتها.

@@ -2,7 +2,7 @@
 
 // أدوات الحساب الخاص: التقويم، الأرشيف، نص المنشور، والتقييم
 import { useEffect, useState } from "react";
-import type { Archived, Idea, Occasion, Planned } from "@/lib/rowad-state";
+import type { Archived, Draft, Idea, Occasion, Planned } from "@/lib/rowad-state";
 import { eventsIn, monthCells, upcoming } from "@/lib/occasions";
 import { CATS } from "@/lib/rowad";
 import type { SpaceId } from "@/lib/spaces";
@@ -155,32 +155,38 @@ export function Feedback({ space }: { space: SpaceId }) {
   );
 }
 
-export function Ideas({ list, change, plan, by }: { list: Idea[]; change: (next: Idea[]) => void; plan: (idea: Idea) => void; by: string }) {
+export function Ideas({ list, change, plan, write, drafts, by }: { list: Idea[]; change: (next: Idea[]) => void; plan: (idea: Idea) => void; write: (idea: Idea) => void; drafts: Draft[]; by: string }) {
   const [text, setText] = useState("");
+  const [note, setNote] = useState("");
   function add(e: React.FormEvent) {
     e.preventDefault();
     if (!text.trim()) return;
-    change([{ id: `i${Date.now().toString(36)}`, text: text.trim(), by }, ...list]);
-    setText("");
+    change([{ id: `i${Date.now().toString(36)}`, text: text.trim(), by, ...(note.trim() ? { note: note.trim() } : {}) }, ...list]);
+    setText(""); setNote("");
   }
   return (
     <>
-      <form className="row" onSubmit={add}>
-        <label className="field grow">فكرة على بالك<input value={text} maxLength={200} required onChange={(e) => setText(e.target.value)} placeholder="ارمها هنا قبل ما تطير" /></label>
-        <button className="btn primary" style={{ alignSelf: "end" }}>احفظها</button>
+      <form className="stack" onSubmit={add}>
+        <label className="field">اكتب الفكرة<input value={text} maxLength={200} required onChange={(e) => setText(e.target.value)} placeholder="مثال: كيف تسعّر خدمتك" /></label>
+        <label className="field">شرح مختصر (اختياري)<textarea rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="لمين؟ ووش الزاوية؟" /></label>
+        <button className="btn primary" style={{ justifySelf: "start" }}>احفظها</button>
       </form>
       {!list.length && <p className="muted">البنك فاضي. أول فكرة عليك.</p>}
       <ul className="items">
-        {list.map((i) => (
-          <li key={i.id}>
-            <strong>{i.text}</strong>
-            <span className="muted">{i.by}</span>
-            <span className="row">
-              <button className="btn small primary" onClick={() => plan(i)}>حوّلها للتقويم</button>
-              <button className="btn small" onClick={() => change(list.filter((x) => x.id !== i.id))}>احذف</button>
-            </span>
-          </li>
-        ))}
+        {list.map((i) => {
+          const started = drafts.some((d) => d.idea === i.id);
+          return (
+            <li key={i.id}>
+              <span><strong>{i.text}</strong>{i.note && <span className="muted note-line">{i.note}</span>}</span>
+              <span className="muted">{i.by}</span>
+              <span className="row">
+                <button className="btn small primary" onClick={() => write(i)}>{started ? "كمّل الكتابة" : "اكتبها في المحبرة"}</button>
+                <button className="btn small" onClick={() => plan(i)}>حوّلها للتقويم</button>
+                <button className="btn small" onClick={() => change(list.filter((x) => x.id !== i.id))}>احذف</button>
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </>
   );

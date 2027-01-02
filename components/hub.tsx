@@ -2,13 +2,15 @@
 
 // المكتب والمسار والمحبرة والأرقام: مميزات المنصة داخل الحساب الخاص
 import { useState } from "react";
+import { monthCells, eventsIn, upcoming } from "@/lib/occasions";
+import { ORDER } from "@/lib/flow";
 import { STAGES } from "@/components/tools";
 import { CATS } from "@/lib/rowad";
-import type { Archived, Draft, Planned } from "@/lib/rowad-state";
+import type { Archived, Idea, Occasion, Planned } from "@/lib/rowad-state";
 
-const TONES: Record<Planned["status"], string> = { idea: "lime", writing: "violet", design: "tangerine", review: "cobalt", ready: "pink", published: "mint" };
-const tone = (name: string) => ({ "--c": `var(--${name})` }) as React.CSSProperties;
-const short = (d: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString("ar-SA-u-nu-latn-ca-gregory", { day: "numeric", month: "long" }) : "بلا موعد");
+export const TONES: Record<Planned["status"], string> = { idea: "lime", writing: "violet", design: "tangerine", review: "cobalt", ready: "pink", published: "mint" };
+export const tone = (name: string) => ({ "--c": `var(--${name})` }) as React.CSSProperties;
+export const short = (d: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString("ar-SA-u-nu-latn-ca-gregory", { day: "numeric", month: "long" }) : "بلا موعد");
 
 /** اللي عليك: المسند لك، والمستحق اليوم، والمنتظر اعتمادك */
 export function MyDesk({ plan, name, manager, today }: { plan: Planned[]; name: string; manager: boolean; today: string }) {
@@ -32,71 +34,6 @@ export function MyDesk({ plan, name, manager, today }: { plan: Planned[]; name: 
   );
 }
 
-export function Track({ plan, change, manager }: { plan: Planned[]; change: (next: Planned[]) => void; manager: boolean }) {
-  const [title, setTitle] = useState("");
-  return (
-    <>
-      <form className="row" onSubmit={(e) => { e.preventDefault(); if (!title.trim()) return; change([...plan, { id: `t${Date.now().toString(36)}`, title: title.trim(), date: "", status: "idea" }]); setTitle(""); }}>
-        <label className="field grow">مادة جديدة<input value={title} maxLength={120} required onChange={(e) => setTitle(e.target.value)} /></label>
-        <button className="btn primary" style={{ alignSelf: "end" }}>أضف للمسار</button>
-      </form>
-      <div className="board">
-        {(Object.keys(STAGES) as Planned["status"][]).map((stage) => {
-          const items = plan.filter((p) => p.status === stage);
-          return (
-            <div key={stage} style={tone(TONES[stage])}>
-              <h3>{STAGES[stage]}<span>{items.length}</span></h3>
-              {items.map((p) => (
-                <article key={p.id} className="note">
-                  <strong>{p.title}</strong>
-                  <span className="muted">{short(p.date)}{p.assignee ? `، ${p.assignee}` : ""}</span>
-                  <select aria-label={`انقل ${p.title}`} value={p.status} onChange={(e) => change(plan.map((x) => (x.id === p.id ? { ...x, status: e.target.value as Planned["status"] } : x)))}>
-                    {Object.entries(STAGES).map(([v, l]) => <option key={v} value={v} disabled={v === "ready" && !manager}>{l}</option>)}
-                  </select>
-                </article>
-              ))}
-            </div>
-          );
-        })}
-      </div>
-    </>
-  );
-}
-
-export function Writer({ drafts, change, by, send, design }: { drafts: Draft[]; change: (next: Draft[]) => void; by: string; send: (d: Draft, status: "writing" | "review") => void; design?: (d: Draft) => void }) {
-  const [id, setId] = useState(drafts[0]?.id ?? "");
-  const [msg, setMsg] = useState("");
-  const draft = drafts.find((d) => d.id === id);
-  const edit = (p: Partial<Draft>) => { setMsg(""); change(drafts.map((d) => (d.id === id ? { ...d, ...p, updated: new Date().toISOString() } : d))); };
-  function create() {
-    const next = { id: `d${Date.now().toString(36)}`, title: "", body: "", by, updated: new Date().toISOString() };
-    change([next, ...drafts]); setId(next.id); setMsg("");
-  }
-  const words = draft?.body.trim() ? draft.body.trim().split(/\s+/).length : 0;
-  return (
-    <div className="writer">
-      <aside>
-        <button className="btn primary" onClick={create}>نص جديد</button>
-        {drafts.map((d) => <button key={d.id} className="btn" aria-current={d.id === id} onClick={() => { setId(d.id); setMsg(""); }}>{d.title || "بلا عنوان"}</button>)}
-      </aside>
-      {draft ? (
-        <div className="stack">
-          <input className="title" aria-label="العنوان" placeholder="العنوان" value={draft.title} maxLength={120} onChange={(e) => edit({ title: e.target.value })} />
-          <textarea aria-label="النص" rows={14} placeholder="ابدأ من هنا…" value={draft.body} onChange={(e) => edit({ body: e.target.value })} />
-          <p className="muted">{words} كلمة، كتبها {draft.by}</p>
-          <div className="row">
-            {design && <button className="btn small primary" disabled={!draft.title.trim()} onClick={() => design(draft)}>حوّلها لشرائح</button>}
-            <button className="btn small" disabled={!draft.title.trim()} onClick={() => { send(draft, "writing"); setMsg("أضفناها للمسار."); }}>أضفها للمسار</button>
-            <button className="btn small" disabled={!draft.title.trim()} onClick={() => { send(draft, "review"); setMsg("أرسلناها للاعتماد."); }}>أرسلها للاعتماد</button>
-            <button className="btn small" onClick={() => { if (confirm("حذف النص؟")) { change(drafts.filter((d) => d.id !== id)); setId(""); } }}>احذف</button>
-          </div>
-          <p role="status">{msg}</p>
-        </div>
-      ) : <p className="muted">اختر نصاً أو ابدأ واحداً جديداً.</p>}
-    </div>
-  );
-}
-
 export function Numbers({ plan, archive, today, team }: { plan: Planned[]; archive: Archived[]; today: string; team: string[] }) {
   const published = plan.filter((p) => p.status === "published").length;
   const late = plan.filter((p) => p.status !== "published" && p.date && p.date < today).length;
@@ -117,5 +54,72 @@ export function Numbers({ plan, archive, today, team }: { plan: Planned[]; archi
       {archive.length > 0 && <><h2>تصاميمك المحفوظة</h2>{bars(CATS.map((c) => [c.name, archive.filter((a) => a.cat === c.id).length, "tangerine"]))}</>}
       <p className="muted">الأرقام من مسارك وأرشيفك. أرقام حسابات التواصل غير مربوطة بعد.</p>
     </>
+  );
+}
+
+/** واجهة المكتب: تقويم مصغر، أرقام، مسار، وأفكار */
+export function Board({ plan, ideas, occasions, today, addIdea, write }: { plan: Planned[]; ideas: Idea[]; occasions: Occasion[]; today: string; addIdea: (text: string, note: string) => void; write: (i: Idea) => void }) {
+  const [text, setText] = useState("");
+  const [note, setNote] = useState("");
+  const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)) - 1;
+  const events = eventsIn(y, occasions), soon = upcoming(today, occasions).slice(0, 2);
+  const published = plan.filter((p) => p.status === "published").length;
+  const late = plan.filter((p) => p.status !== "published" && p.date && p.date < today).length;
+  return (
+    <div className="dash">
+      <section className="dash-box dash-cal" aria-label="التقويم">
+        <header><h2><a href="#calendar">{new Date(Date.UTC(y, m, 15)).toLocaleDateString("ar-SA-u-nu-latn-ca-gregory", { month: "long" })}</a></h2><a className="more" href="#calendar">افتح التقويم</a></header>
+        <div className="mini">
+          {["ح", "ن", "ث", "ر", "خ", "ج", "س"].map((d) => <small key={d}>{d}</small>)}
+          {monthCells(y, m).map((d, i) => {
+            if (!d) return <span key={i} />;
+            const has = plan.some((p) => p.date === d), mark = events.some((o) => o.date === d);
+            return <a key={d} href="#calendar" data-today={d === today || undefined} data-has={has || undefined} data-event={mark || undefined}>{Number(d.slice(8))}</a>;
+          })}
+        </div>
+        {soon.map((o) => <p key={o.date + o.name} className="soon"><b>{o.name}</b><span>{short(o.date)}</span></p>)}
+      </section>
+
+      <section className="dash-box dash-nums" aria-label="الأرقام">
+        <header><h2><a href="#numbers">الأرقام</a></h2></header>
+        <div className="figures">
+          <a href="#numbers" style={tone("mint")}><b>{published}</b>منشور طلع</a>
+          <a href="#numbers" style={tone("cobalt")}><b>{plan.length - published}</b>قيد العمل</a>
+          <a href="#numbers" style={tone("pink")}><b>{late}</b>فات موعدها</a>
+        </div>
+      </section>
+
+      <section className="dash-box dash-track" aria-label="المسار">
+        <header><h2><a href="#track">المسار</a></h2><a className="more" href="#track">رتّبه</a></header>
+        <ol className="pipe">
+          {ORDER.map((st) => {
+            const items = plan.filter((p) => p.status === st);
+            return (
+              <li key={st} style={tone(TONES[st])}>
+                <a href="#track"><b>{items.length}</b><span>{STAGES[st]}</span><small>{items.at(-1)?.title ?? ""}</small></a>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
+      <section className="dash-box dash-ideas" aria-label="بنك الأفكار">
+        <header><h2><a href="#ideas">بنك الأفكار</a></h2><a className="more" href="#ideas">كل الأفكار</a></header>
+        <form onSubmit={(e) => { e.preventDefault(); if (!text.trim()) return; addIdea(text.trim(), note.trim()); setText(""); setNote(""); }}>
+          <input aria-label="اكتب الفكرة" placeholder="اكتب الفكرة" value={text} maxLength={200} required onChange={(e) => setText(e.target.value)} />
+          <input aria-label="شرح مختصر" placeholder="شرح مختصر (اختياري)" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+          <button className="btn small primary">احفظها</button>
+        </form>
+        <ul>
+          {ideas.slice(0, 3).map((i) => (
+            <li key={i.id}>
+              <div><strong>{i.text}</strong>{i.note && <span>{i.note}</span>}</div>
+              <button className="btn small" onClick={() => write(i)}>اكتبها</button>
+            </li>
+          ))}
+        </ul>
+        {!ideas.length && <p className="muted">البنك فاضي. أول فكرة عليك.</p>}
+      </section>
+    </div>
   );
 }

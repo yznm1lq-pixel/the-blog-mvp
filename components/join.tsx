@@ -106,7 +106,9 @@ export function InviteJoin({ token, done }: { token: string; done: () => void })
   }
   return (
     <form className="glass pad stack" onSubmit={send}>
-      <h2>انضم إلى {page}</h2>
+      <p className="muted">دعوة من</p>
+      <h2>{page}</h2>
+      <p>تدعوك للانضمام لفريقها في المدونة.</p>
       <label className="field">اسمك<input required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} /></label>
       <button className="btn primary" disabled={busy}>أرسل للمدير</button>
       {result === "error" && <p role="status">ما وصل طلبك. جرّب مرة ثانية.</p>}

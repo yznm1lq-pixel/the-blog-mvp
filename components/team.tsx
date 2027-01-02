@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 
 type Person = { user_id: string; email: string; name: string; role: "manager" | "member"; pending: boolean };
 
-export function Team({ space, manager }: { space: SpaceId; manager: boolean }) {
+export function Team({ space, manager, org }: { space: SpaceId; manager: boolean; org: string }) {
   const [people, setPeople] = useState<Person[]>([]);
   const [link, setLink] = useState("");
   const [msg, setMsg] = useState("");
@@ -48,9 +48,10 @@ export function Team({ space, manager }: { space: SpaceId; manager: boolean }) {
         <li>يفتحه وينشئ حسابه ويكتب اسمه.</li>
         <li>يظهر طلبه هنا، وتقبله.</li>
       </ol>
+      <p className="invite-card">تظهر للمدعو: <strong>دعوة من {org}</strong></p>
       <input className="team-link" aria-label="رابط الدعوة" readOnly value={link} onFocus={(e) => e.target.select()} />
       <div className="row">
-        <button className="btn small primary" disabled={!link} onClick={() => navigator.clipboard.writeText(link).then(() => setMsg("نسخنا الرابط."), () => setMsg("تعذّر النسخ. حدّد الرابط وانسخه."))}>انسخ رابط الدعوة</button>
+        <button className="btn small primary" disabled={!link} onClick={() => navigator.clipboard.writeText(`دعوة من ${org} للانضمام لفريقها في المدونة:\n${link}`).then(() => setMsg("نسخنا الدعوة."), () => setMsg("تعذّر النسخ. حدّد الرابط وانسخه."))}>انسخ الدعوة</button>
         <button className="btn small" onClick={() => confirm("الرابط القديم يتوقف. نغيّره؟") && load(true).then(() => setMsg("رابط جديد."))}>غيّر الرابط</button>
         <button className="btn small" onClick={() => load()}>حدّث الطلبات</button>
       </div>

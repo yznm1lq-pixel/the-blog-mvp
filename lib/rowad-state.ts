@@ -6,8 +6,8 @@ import { catOf, CATS, SAMPLE, SAMPLES, type Cat, type Content, type Identity } f
 
 export type Archived = { id: string; name: string; cat: Cat; at: string; design: Design };
 export type Planned = { id: string; title: string; date: string; status: "idea" | "writing" | "design" | "review" | "ready" | "published"; assignee?: string; draft?: string };
-export type Draft = { id: string; title: string; body: string; by: string; updated: string };
-export type Idea = { id: string; text: string; by: string };
+export type Draft = { id: string; title: string; body: string; by: string; updated: string; idea?: string };
+export type Idea = { id: string; text: string; by: string; note?: string };
 export type Occasion = { id: string; date: string; name: string; yearly: boolean };
 export type Saved = { archive?: Archived[]; plan?: Planned[]; ideas?: Idea[]; drafts?: Draft[]; occasions?: Occasion[]; identity: Identity; cat: Cat; contents: Record<Cat, Content>; designs: Partial<Record<Cat, Design>>; marks: Marks; sig?: string };
 

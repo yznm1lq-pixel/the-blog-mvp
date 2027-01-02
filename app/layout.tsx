@@ -50,6 +50,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <ThemeToggle />
         {children}
+        <footer className="brandfoot"><b dir="ltr">by almodon</b><span>كل مراحل المحتوى في مكان واحد</span></footer>
       </body>
     </html>
   );

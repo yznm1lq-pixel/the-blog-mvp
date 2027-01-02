@@ -6,12 +6,16 @@ import { RequestTemplate } from "@/components/requests";
 import { useCallback, useEffect, useState } from "react";
 import { Support } from "@/components/support";
 import { Team } from "@/components/team";
-import { MyDesk, Numbers, Track, Writer } from "@/components/hub";
+import dynamic from "next/dynamic";
+import { Board, MyDesk, Numbers } from "@/components/hub";
+import { Track } from "@/components/track";
+import { Writer } from "@/components/writer";
+import { draftFromIdea, trackDraft } from "@/lib/flow";
+import { saying } from "@/lib/sayings";
 import { MyFile, People, Settings } from "@/components/profile-card";
 import { Archive, Calendar, Caption, Feedback, Ideas, Occasions, STAGES } from "@/components/tools";
 import { upcoming } from "@/lib/occasions";
 import { caption } from "@/lib/caption";
-import { StudioView } from "@/components/studio";
 import { cutout } from "@/lib/cutout";
 import { SIZES, type Design } from "@/lib/design";
 import { FONTS } from "@/lib/fonts";
@@ -22,6 +26,10 @@ import { loadState, type Archived, type Saved } from "@/lib/rowad-state";
 import { rolesOf, SPACES, spaceKeys, type SpaceId } from "@/lib/spaces";
 import { defaultBrand } from "@/lib/seed";
 
+/** المصمم أثقل جزء، فلا يُحمَّل إلا عند فتحه */
+const StudioView = dynamic(() => import("@/components/studio").then((m) => m.StudioView), { ssr: false, loading: () => <div className="skeleton" role="status">نجهز المصمم…</div> });
+
+const TONES = ["lime", "violet", "tangerine", "cobalt", "mint", "pink"];
 const TITLES: Record<Cat, string> = { workshop: "قوالب الورش", session: "قوالب الجلسات", knowledge: "قوالب المحتوى المعرفي" };
 
 const GROUPS = [
@@ -34,7 +42,7 @@ const NAV = [["", "مكتبي"], ["ideas", "الأفكار"], ["write", "الم�
 const hash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return h.toString(36); };
 
 /** التحية والساعة */
-function Greeting({ name, who }: { name: string; who: string }) {
+function Greeting({ name, who, logo }: { name: string; who: string; logo: React.ReactNode }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 10_000); return () => clearInterval(t); }, []);
   return (
@@ -44,6 +52,8 @@ function Greeting({ name, who }: { name: string; who: string }) {
         <p>أهلاً ب{/^[\u0600-\u06FF]/.test(name) ? "" : "ـ"}{name}</p>
         <span className="chip">{who}</span>
       </div>
+      {logo}
+      <p className="saying"><b>يقولون</b>{saying(now.toLocaleDateString("en-CA"))}</p>
       <time dateTime={now.toISOString()}>{now.toLocaleTimeString("ar-SA-u-nu-latn", { hour: "numeric", minute: "2-digit" })}</time>
     </section>
   );
@@ -68,6 +78,7 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
   const [state, setState] = useState<Saved | null>(null);
   const [status, setStatus] = useState("");
   const [round, setRound] = useState(0);
+  const [picked, setPicked] = useState("");
   const [logos, setLogos] = useState<SavedLogo[]>([]);
 
   useEffect(() => { setLogos(loadLogos(keys.logos)); setState(loadState(space)); }, [space, keys.logos]);
@@ -197,11 +208,20 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
   const sizeSelect = (label: string, value: number, set: (v: number) => void) => (
     <label className="field">{label}<select value={String(value)} onChange={(e) => set(Number(e.target.value))}>{sizes.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
   );
+  const drafts = state.drafts ?? [];
   const form = (
     <div className="stack">
       <div className="seg" role="group" aria-label="نوع التصميم" style={{ justifySelf: "start" }}>
         {([["image", "صورة"], ["slides", "شرائح"]] as [Kind, string][]).map(([k, l]) => <button key={k} aria-pressed={c.kind === k} onClick={() => content({ kind: k })}>{l}</button>)}
       </div>
+      {drafts.some((d) => d.title) && (
+        <label className="field">خذ النص من المحبرة
+          <select value="" onChange={(e) => { const d = drafts.find((x) => x.id === e.target.value); if (d) fromWriter(d, cat); }}>
+            <option value="">اختر نصاً…</option>
+            {drafts.filter((d) => d.title).map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
+          </select>
+        </label>
+      )}
       <div className="fields one">
         {field("العنوان", "title")}
         {cat === "knowledge" && <>{field("التصنيف", "tag")}{field("الكاتب", "presenter")}{field("التاريخ", "date")}</>}
@@ -237,7 +257,6 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
   const templates = SPACES[space].templates;
   const next = [...plan].filter((x) => x.status !== "published").sort((x, y) => (x.date || "9999").localeCompare(y.date || "9999"))[0];
   const solo = session.mode === "personal";
-  const drafts = state.drafts ?? [];
   const ideas = state.ideas ?? [];
   const today = new Date().toLocaleDateString("en-CA");
   const own = state.occasions ?? [];
@@ -247,35 +266,57 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
   const tiles = [
     { id: "design", tone: "tangerine", title: templates ? "صمّم منشور" : "قوالبك", text: templates ? "اختر النوع، اكتب، ونزّل." : "اطلب قالبك ونصممه لك." },
     { id: "calendar", tone: "mint", title: "تقويم المحتوى", text: session.manager && review ? `بانتظار اعتمادك: ${review}` : next ? `التالي: ${next.title} (${STAGES[next.status]})` : "رتّب وش بتنشر ومتى." },
-    { id: "ideas", tone: "lime", title: "بنك الأفكار", text: ideas.length ? `أفكار تنتظر: ${ideas.length}` : "ارمِ الفكرة قبل ما تطير." },
+    { id: "ideas", tone: "lime", title: "بنك الأفكار", text: ideas.length ? `أفكار تنتظر: ${ideas.length}` : "اكتب الفكرة وشرحها باختصار." },
     { id: "occasions", tone: "cobalt", title: "المناسبات", text: soon ? `الجاية: ${soon.name}` : "مواسم السنة جاهزة لك." },
     { id: "team", tone: "violet", title: "الفريق", text: session.manager ? "ادعُ أعضاءك وحدد أدوارهم." : "شوف من معك." },
     ...(templates ? [{ id: "archive", tone: "pink", title: "أرشيفي", text: archive.length ? `تصاميمك المحفوظة: ${archive.length}` : "تصاميمك المحفوظة ترجع لها." }] : []),
     { id: "identity", tone: "violet", title: "الهوية", text: "شعارك وخطك واسمك." },
     { id: "logos", tone: "pink", title: "الشعارات المحفوظة", text: logos.length ? `محفوظ: ${logos.length}` : "شعارات الشركاء والبرامج." },
-    { id: "write", tone: "violet", title: "المحبرة", text: drafts.length ? `نصوصك: ${drafts.length}` : "مزاج رايق وصفحة بيضاء لك." },
-    { id: "track", tone: "cobalt", title: "المسار", text: "كل مادة وين وصلت." },
+    { id: "write", tone: "violet", title: "المحبرة", text: drafts.length ? `نصوصك: ${drafts.length}` : "من الفكرة لنص جاهز للتصميم." },
+    { id: "track", tone: "cobalt", title: "المسار", text: "اسحب كل مادة لمرحلتها." },
     { id: "numbers", tone: "pink", title: "الأرقام", text: "وش طلع، ووش تأخر." },
     { id: "me", tone: "tangerine", title: "ملفي", text: "صورتك ومهامك ونصوصك." },
     { id: "settings", tone: "lime", title: "الإعدادات", text: solo ? "حساب شخصي" : "حساب فريق" },
     { id: "feedback", tone: "mint", title: "رأيك يهمنا", text: "قيّم التجربة وقل وش ناقصك." },
   ];
   const setPlan = (next: NonNullable<Saved["plan"]>) => setState((s) => s && { ...s, plan: next });
-  function sendDraft(d: NonNullable<Saved["drafts"]>[number], status: "writing" | "review") {
-    setState((s) => {
-      if (!s) return s;
-      const list = s.plan ?? [];
-      const found = list.some((x) => x.draft === d.id);
-      return { ...s, plan: found ? list.map((x) => (x.draft === d.id ? { ...x, title: d.title, status } : x)) : [...list, { id: `t${Date.now().toString(36)}`, title: d.title, date: "", status, draft: d.id, assignee: session.name }] };
-    });
+  type D = NonNullable<Saved["drafts"]>[number];
+  const newId = () => `t${Date.now().toString(36)}`;
+  function sendDraft(d: D, status: "writing" | "review") {
+    setState((s) => s && { ...s, plan: trackDraft(s.plan ?? [], d, status, newId(), session.name) });
   }
-  function designDraft(d: NonNullable<Saved["drafts"]>[number]) {
-    setState((s) => s && { ...s, cat: "knowledge", contents: { ...s.contents, knowledge: { ...s.contents.knowledge, title: d.title, body: d.body } } });
-    setOpen("knowledge");
+  /** نص المحبرة يدخل المصمم في القسم المطلوب، وبطاقته تنتقل لقيد التصميم */
+  function fromWriter(d: D, into: Cat) {
+    setState((s) => s && { ...s, cat: into, contents: { ...s.contents, [into]: { ...s.contents[into], title: d.title, body: d.body } }, plan: trackDraft(s.plan ?? [], d, "design", newId(), session.name) });
+    setOpen(into);
+    setRound((r) => r + 1);
+  }
+  function designDraft(d: D) {
+    fromWriter(d, "knowledge");
     location.hash = "design";
   }
-  const tile = (t: (typeof tiles)[number], extra = "") => (
-    <a key={t.id} className={`tile ${extra}`} href={`#${t.id}`} style={{ "--c": `var(--${t.tone})` } as React.CSSProperties}><b>{t.title}</b><span>{t.text}</span></a>
+  function writeIdea(i: NonNullable<Saved["ideas"]>[number]) {
+    const found = drafts.find((d) => d.idea === i.id);
+    const next = found ?? draftFromIdea(i, session.name, `d${Date.now().toString(36)}`, new Date().toISOString());
+    if (!found) setState((s) => s && { ...s, drafts: [next, ...(s.drafts ?? [])] });
+    setPicked(next.id);
+    location.hash = "write";
+  }
+  const openDraft = (id: string) => { setPicked(id); location.hash = "write"; };
+  function planIdea(i: NonNullable<Saved["ideas"]>[number]) {
+    const d = drafts.find((x) => x.idea === i.id);
+    if (d) setState((s) => s && { ...s, plan: trackDraft(s.plan ?? [], d, "writing", newId(), session.name) });
+    else addPlan(i.text, "");
+    setState((s) => s && { ...s, ideas: (s.ideas ?? []).filter((x) => x.id !== i.id) });
+    location.hash = "track";
+  }
+  /** اللون حسب مكان البطاقة في مجموعتها، فلا يتكرر داخلها */
+  const toneOf = (id: string) => {
+    for (const g of GROUPS) { const i = fill(g.ids).findIndex((t) => t.id === id); if (i >= 0) return TONES[i % TONES.length]; }
+    return tiles.find((t) => t.id === id)?.tone ?? "lime";
+  };
+  const tile = (t: (typeof tiles)[number], tone: string) => (
+    <a key={t.id} className="tile" href={`#${t.id}`} style={{ "--c": `var(--${tone})` } as React.CSSProperties}><b>{t.title}</b><span>{t.text}</span></a>
   );
   /** كل مجموعة ست بطاقات: الإعدادات تأخذ مكان اللي ما ينطبق على الحساب */
   function fill(ids: string[]) {
@@ -288,7 +329,10 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
   return (
     <main className="rowad">
       <header className="row between">
-        <a className="sitename" href="/"><span className="drop" />المدونة</a>
+        <div className="brands">
+          <a className="sitename" href="/"><span className="drop" />المدونة</a>
+          <a className="org" href="#identity" title="هوية الجهة"><EntityLogo dark={who.logo} light={who.logoLight} />{who.name}</a>
+        </div>
         <div className="row">
           <span className="muted" role="status">{session.saved}</span>
           <button className="btn small" title={session.email} onClick={session.signOut}>خروج</button>
@@ -300,17 +344,18 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
       </nav>
 
       {current ? (
-        <div className="viewbar" style={{ "--c": `var(--${current.tone})` } as React.CSSProperties}>
+        <div className="viewbar" style={{ "--c": `var(--${toneOf(current.id)})` } as React.CSSProperties}>
           <h1>{current.title}</h1>
         </div>
       ) : (
         <>
-          <Greeting name={who.name} who={`${session.name}، ${session.manager ? "مدير الحساب" : "عضو"}`} />
+          <Greeting name={who.name} who={`${session.name}، ${session.manager ? "مدير الحساب" : "عضو"}`} logo={<span className="greet-logo"><EntityLogo dark={who.logo} light={who.logoLight} /></span>} />
+          <Board plan={plan} ideas={ideas} occasions={own} today={today} write={writeIdea} addIdea={(text, note) => setState((s) => s && { ...s, ideas: [{ id: `i${Date.now().toString(36)}`, text, by: session.name, ...(note ? { note } : {}) }, ...(s.ideas ?? [])] })} />
           <MyDesk plan={plan} name={session.name} manager={session.manager} today={today} />
           {GROUPS.map((g) => (
             <section key={g.title} className="group">
               <h2>{g.title}</h2>
-              <nav className="tiles" aria-label={g.title}>{fill(g.ids).map((t) => tile(t))}</nav>
+              <nav className="tiles" aria-label={g.title}>{fill(g.ids).map((t, i) => tile(t, TONES[i % TONES.length]))}</nav>
             </section>
           ))}
           <a className="feedback-strip" href="#feedback"><b>رأيك يهمنا</b><span>قيّم التجربة وقل وش ناقصك.</span></a>
@@ -318,11 +363,15 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
       )}
 
       {panel("calendar", <Calendar plan={plan} occasions={own} today={today} team={solo ? [] : session.team} manager={session.manager} change={(next) => setState((s) => s && { ...s, plan: next })} />)}
-      {panel("ideas", <Ideas list={ideas} by={session.name} change={(next) => setState((s) => s && { ...s, ideas: next })} plan={(i) => { addPlan(i.text, ""); setState((s) => s && { ...s, ideas: (s.ideas ?? []).filter((x) => x.id !== i.id) }); location.hash = "calendar"; }} />)}
+      {panel("ideas", <Ideas list={ideas} drafts={drafts} by={session.name} write={writeIdea} change={(next) => setState((s) => s && { ...s, ideas: next })} plan={planIdea} />)}
       {panel("occasions", <Occasions today={today} add={addPlan} space={space} own={own} change={(next) => setState((s) => s && { ...s, occasions: next })} />)}
-      {panel("team", <><People space={space} /><Team space={space} manager={session.manager} /></>)}
-      {panel("write", <Writer drafts={drafts} by={session.name} change={(next) => setState((s) => s && { ...s, drafts: next })} send={sendDraft} design={templates ? designDraft : undefined} />)}
-      {panel("track", <Track plan={plan} manager={session.manager} change={setPlan} />)}
+      {panel("team", <><People space={space} /><Team space={space} manager={session.manager} org={who.name} /></>)}
+      {view === "write" && (
+        <section className="glass pad">
+          <Writer drafts={drafts} ideas={ideas} by={session.name} selected={picked} select={setPicked} change={(next) => setState((s) => s && { ...s, drafts: next })} fromIdea={writeIdea} send={sendDraft} design={templates ? designDraft : undefined} />
+        </section>
+      )}
+      {panel("track", <Track plan={plan} manager={session.manager} change={setPlan} drafts={drafts} open={openDraft} />)}
       {panel("numbers", <Numbers plan={plan} archive={archive} today={today} team={solo ? [] : session.team} />)}
       {panel("me", <MyFile space={space} session={session} plan={plan} drafts={drafts} />)}
       {panel("settings", <Settings space={space} session={session} />)}
@@ -386,6 +435,14 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
             {CATS.map((x) => <button key={x.id} aria-pressed={open === x.id} onClick={() => { setStatus(""); setOpen(x.id); setState((s) => s && { ...s, cat: x.id }); }}>{x.name}</button>)}
           </div>
           {!open && <p className="muted" style={{ textAlign: "center" }}>اختر نوع المحتوى عشان تظهر القوالب.</p>}
+          {!open && drafts.some((d) => d.title) && (
+            <section className="glass pad stack">
+              <h2>من المحبرة</h2>
+              <ul className="items">{drafts.filter((d) => d.title).slice(0, 6).map((d) => (
+                <li key={d.id}><strong>{d.title}</strong><span className="muted">{d.by}</span><button className="btn small primary" onClick={() => fromWriter(d, "knowledge")}>صمّمها</button></li>
+              ))}</ul>
+            </section>
+          )}
           {open && (
             <>
               <StudioView
@@ -434,4 +491,17 @@ function LogoPreview({ src }: { src: string }) {
   const [data, setData] = useState("");
   useEffect(() => { mediaData(src).then((d) => setData(d ?? ""), () => setData("")); }, [src]);
   return data ? <img src={data} alt="" /> : null;
+}
+
+/** شعار الجهة كما رُفع: الداكن على الفاتح، والفاتح في الوضع الداكن */
+function EntityLogo({ dark, light }: { dark: string; light: string }) {
+  const own = (v: string) => (v && v !== "logo" ? v : "");
+  const a = own(dark) || own(light), b = own(light) || own(dark);
+  if (!a) return null;
+  return (
+    <span className={`entity${own(dark) && own(light) ? "" : " one"}`}>
+      <span className="on-light"><LogoPreview src={a} /></span>
+      <span className="on-dark"><LogoPreview src={b} /></span>
+    </span>
+  );
 }
