@@ -31,8 +31,8 @@ import "@fontsource/changa/500.css";
 import "@fontsource/changa/600.css";
 import "@fontsource/changa/700.css";
 import "@fontsource/changa/800.css";
-import "@fontsource/reem-kufi/500.css";
-import "@fontsource/reem-kufi/700.css";
+import "@fontsource/markazi-text/500.css";
+import "@fontsource/markazi-text/700.css";
 import { ThemeToggle } from "@/components/theme";
 import "./globals.css";
 
@@ -50,8 +50,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="ar" dir="rtl" suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: THEME }} /></head>
       <body>
-        {children}
         <ThemeToggle />
+        {children}
       </body>
     </html>
   );

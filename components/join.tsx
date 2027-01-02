@@ -45,11 +45,18 @@ export function Join({ done }: { done: () => void }) {
   return (
     <>
       {status === "none" && (
+        <div className="glass pad stack">
+          <h2>أنا عضو في فريق</h2>
+          <p>لا ترسل طلب من هنا. اطلب من مدير حسابكم <strong>رابط الدعوة</strong> وافتحه.</p>
+        </div>
+      )}
+      {status === "none" && (
         <form className="glass pad stack" onSubmit={send}>
-          <h2>اطلب صفحتك</h2>
+          <h2>أبي حساب خاص لجهتي</h2>
+          <p className="muted">بعد اعتمادنا تصير أنت مدير الحساب، وتدعو فريقك بنفسك.</p>
           <label className="field">اسمك أو اسم جهتك<input required maxLength={60} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
           <label className="field">وش تبي تصنع؟ (اختياري)<textarea rows={3} maxLength={500} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></label>
-          <button className="btn primary" disabled={busy}>أرسل طلب الانضمام</button>
+          <button className="btn primary" disabled={busy}>أرسل الطلب</button>
         </form>
       )}
       {status === "pending" && (
@@ -69,5 +76,40 @@ export function Join({ done }: { done: () => void }) {
       </details>
       <p role="status">{msg}</p>
     </>
+  );
+}
+
+/** من فتح رابط دعوة: يكتب اسمه وينتظر موافقة مدير الحساب */
+export function InviteJoin({ token, done }: { token: string; done: () => void }) {
+  const [page, setPage] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [result, setResult] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { supabase.rpc("invite_info", { p_token: token }).then(({ data }) => setPage((data as string | null) ?? "")); }, [token]);
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const { data, error } = await supabase.rpc("join_with_invite", { p_token: token, p_name: name });
+    setBusy(false);
+    setResult(error ? "error" : (data as string));
+  }
+  if (page === null) return <p className="muted" role="status">لحظة…</p>;
+  if (!page || result === "invalid") return <div className="glass pad stack"><p>الرابط ما عاد يشتغل. اطلب من مدير الحساب رابطاً جديداً.</p><button className="btn" onClick={done}>متابعة</button></div>;
+  if (result === "pending" || result === "member") {
+    return (
+      <div className="glass pad stack">
+        <h2>{result === "member" ? `أنت أصلاً في ${page}` : "وصل طلبك"}</h2>
+        {result === "pending" && <p>مدير حساب {page} يوافق عليه، وبعدها تدخل من «حساب خاص».</p>}
+        <button className="btn primary" onClick={done}>{result === "member" ? "ادخل الصفحة" : "تمام"}</button>
+      </div>
+    );
+  }
+  return (
+    <form className="glass pad stack" onSubmit={send}>
+      <h2>انضم إلى {page}</h2>
+      <label className="field">اسمك<input required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <button className="btn primary" disabled={busy}>أرسل للمدير</button>
+      {result === "error" && <p role="status">ما وصل طلبك. جرّب مرة ثانية.</p>}
+    </form>
   );
 }

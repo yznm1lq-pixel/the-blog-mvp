@@ -15,7 +15,7 @@ const EXPLAIN: Record<string, string> = {
 };
 const explain = (m: string) => EXPLAIN[m] ?? `تعذّر التنفيذ: ${m}`;
 
-export type Session = { email: string; saved: string; signOut: () => void };
+export type Session = { email: string; saved: string; signOut: () => void; manager: boolean; name: string; team: string[] };
 
 /** لا يظهر محتوى الصفحة إلا لعضو مسجّل، بعد جلب بياناته */
 export function Gate({ space, children }: { space: SpaceId; children: (session: Session) => React.ReactNode }) {
@@ -23,6 +23,7 @@ export function Gate({ space, children }: { space: SpaceId; children: (session: 
   const [email, setEmail] = useState("");
   const [saved, setSaved] = useState("محفوظ");
   const [round, setRound] = useState(0);
+  const [me, setMe] = useState<{ manager: boolean; name: string; team: string[] }>({ manager: false, name: "", team: [] });
   const version = useRef(0);
   const last = useRef("");
   const flush = useRef<() => Promise<boolean>>(async () => true);
@@ -39,6 +40,11 @@ export function Gate({ space, children }: { space: SpaceId; children: (session: 
         const { data: row } = await supabase.from("studio_spaces").select("name").eq("slug", space).maybeSingle();
         define(space, row?.name ?? "صفحتك");
         setMediaStudio(space);
+        const [mine, names] = await Promise.all([
+          supabase.from("studio_members").select("role,name").eq("slug", space).eq("user_id", user.id).maybeSingle(),
+          supabase.rpc("team_names", { p_slug: space }),
+        ]);
+        setMe({ manager: mine.data?.role === "manager", name: mine.data?.name || (user.email ?? "").split("@")[0], team: (names.data as string[] | null) ?? [] });
         const got = await pull(space);
         version.current = got.version;
         last.current = got.version && !got.merged ? snapshot(space) : "";
@@ -87,7 +93,7 @@ export function Gate({ space, children }: { space: SpaceId; children: (session: 
     setStep("login");
   }
 
-  if (step === "ready") return <>{children({ email, saved, signOut })}</>;
+  if (step === "ready") return <>{children({ email, saved, signOut, ...me })}</>;
   if (step === "loading") return <div className="boot" role="status">لحظة…</div>;
   return (
     <main className="rowad gate">
@@ -155,7 +161,7 @@ function Code({ space, email, done, out }: { space: SpaceId; email: string; done
       <p>هذه الصفحة خاصة. أدخل رمز التفعيل لربط <bdi>{email}</bdi> بها، مرة واحدة فقط.</p>
       <label className="field">رمز التفعيل<input dir="ltr" required value={code} autoComplete="one-time-code" onChange={(e) => setCode(e.target.value)} /></label>
       <button className="btn primary" disabled={busy}>فعّل</button>
-      <p>ما عندك رمز؟ <a href="/private"><u>اطلب الانضمام</u></a></p>
+      <p>ما عندك رمز؟ اطلب رابط الدعوة من مدير الحساب، أو <a href="/private"><u>اطلب صفحة لجهتك</u></a>.</p>
       <button type="button" className="btn small" onClick={out}>تسجيل الخروج</button>
       <p role="status">{msg}</p>
     </form>

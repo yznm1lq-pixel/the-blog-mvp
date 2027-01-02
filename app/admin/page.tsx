@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { day, STATUS, type Row } from "@/components/requests";
 import { supabase } from "@/lib/supabase";
 
-type Join = { user_id: string; email: string; name: string; note: string; status: "pending" | "approved" | "rejected"; created_at: string };
+type Join = { slug: string | null; user_id: string; email: string; name: string; note: string; status: "pending" | "approved" | "rejected"; created_at: string };
 type Note = { id: number; email: string; slug: string; rating: number; message: string; status: "new" | "done"; created_at: string };
 type Report = { id: number; kind: string; message: string; page: string; user_name: string; created_at: string };
 type Early = { id: number; name: string; email: string; note: string; status: "new" | "done"; created_at: string };
@@ -156,11 +156,11 @@ export default function Admin() {
 }
 
 function JoinCard({ join, spaces, approve, reject }: { join: Join; spaces: Data["spaces"]; approve: (slug: string | null, name: string) => void; reject: () => void }) {
-  const [slug, setSlug] = useState("");
+  const [slug, setSlug] = useState(join.slug ?? "");
   const [name, setName] = useState(join.name);
   return (
     <li>
-      <strong>{join.name}</strong><bdi>{join.email}</bdi>{join.note && <p>{join.note}</p>}<span className="muted">{day(join.created_at)}</span>
+      <strong>{join.name}</strong><bdi>{join.email}</bdi>{join.note && <p>{join.note}</p>}{join.slug && join.status === "pending" && <span className="chip">جاء بدعوة، ومدير الصفحة يقدر يقبله</span>}<span className="muted">{day(join.created_at)}</span>
       {join.status !== "pending" ? <span className="chip">{join.status === "approved" ? "معتمد" : "مرفوض"}</span> : (
         <div className="row">
           <label className="field">صفحته<select value={slug} onChange={(e) => setSlug(e.target.value)}><option value="">صفحة جديدة</option>{spaces.map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}</select></label>

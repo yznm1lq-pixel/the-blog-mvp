@@ -5,7 +5,9 @@ import type { Session } from "@/components/gate";
 import { RequestTemplate } from "@/components/requests";
 import { useCallback, useEffect, useState } from "react";
 import { Support } from "@/components/support";
-import { Archive, Calendar, Caption, Feedback, STAGES } from "@/components/tools";
+import { Team } from "@/components/team";
+import { Archive, Calendar, Caption, Feedback, Ideas, Occasions, STAGES } from "@/components/tools";
+import { upcoming } from "@/lib/occasions";
 import { caption } from "@/lib/caption";
 import { StudioView } from "@/components/studio";
 import { cutout } from "@/lib/cutout";
@@ -24,7 +26,7 @@ const TITLES: Record<Cat, string> = { workshop: "قوالب الورش", session
 const hash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return h.toString(36); };
 
 /** التحية والساعة */
-function Greeting({ name }: { name: string }) {
+function Greeting({ name, who }: { name: string; who: string }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 10_000); return () => clearInterval(t); }, []);
   return (
@@ -32,6 +34,7 @@ function Greeting({ name }: { name: string }) {
       <div>
         <h1>{now.getHours() < 12 ? "صباح الإبداع" : "مساء الإبداع"}</h1>
         <p>أهلاً ب{/^[\u0600-\u06FF]/.test(name) ? "" : "ـ"}{name}</p>
+        <span className="chip">{who}</span>
       </div>
       <time dateTime={now.toISOString()}>{now.toLocaleTimeString("ar-SA-u-nu-latn", { hour: "numeric", minute: "2-digit" })}</time>
     </section>
@@ -225,12 +228,20 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
 
   const templates = SPACES[space].templates;
   const next = [...plan].filter((x) => x.status !== "published").sort((x, y) => (x.date || "9999").localeCompare(y.date || "9999"))[0];
+  const ideas = state.ideas ?? [];
+  const today = new Date().toLocaleDateString("en-CA");
+  const soon = upcoming(today)[0];
+  const review = plan.filter((x) => x.status === "review").length;
+  const addPlan = (title: string, date: string) => setState((s) => s && { ...s, plan: [...(s.plan ?? []), { id: `t${Date.now().toString(36)}${date}`, title, date, status: "idea" }] });
   const tiles = [
     { id: "design", tone: "tangerine", title: templates ? "صمّم منشور" : "قوالبك", text: templates ? "اختر النوع، اكتب، ونزّل." : "اطلب قالبك ونصممه لك." },
-    { id: "calendar", tone: "lime", title: "تقويم المحتوى", text: next ? `التالي: ${next.title} (${STAGES[next.status]})` : "رتّب وش بتنشر ومتى." },
-    ...(templates ? [{ id: "archive", tone: "violet", title: "أرشيفي", text: archive.length ? `تصاميمك المحفوظة: ${archive.length}` : "تصاميمك المحفوظة ترجع لها." }] : []),
-    { id: "identity", tone: "cobalt", title: "الهوية", text: "شعارك وخطك واسمك." },
-    { id: "logos", tone: "pink", title: "الشعارات المحفوظة", text: logos.length ? `محفوظ: ${logos.length}` : "شعارات الشركاء والبرامج." },
+    { id: "calendar", tone: "lime", title: "تقويم المحتوى", text: session.manager && review ? `بانتظار اعتمادك: ${review}` : next ? `التالي: ${next.title} (${STAGES[next.status]})` : "رتّب وش بتنشر ومتى." },
+    { id: "ideas", tone: "violet", title: "بنك الأفكار", text: ideas.length ? `أفكار تنتظر: ${ideas.length}` : "ارمِ الفكرة قبل ما تطير." },
+    { id: "occasions", tone: "mint", title: "المناسبات", text: soon ? `الجاية: ${soon.name}` : "مواسم السنة جاهزة لك." },
+    { id: "team", tone: "cobalt", title: "الفريق", text: session.manager ? "ادعُ أعضاءك وحدد أدوارهم." : "شوف من معك." },
+    ...(templates ? [{ id: "archive", tone: "pink", title: "أرشيفي", text: archive.length ? `تصاميمك المحفوظة: ${archive.length}` : "تصاميمك المحفوظة ترجع لها." }] : []),
+    { id: "identity", tone: "lime", title: "الهوية", text: "شعارك وخطك واسمك." },
+    { id: "logos", tone: "violet", title: "الشعارات المحفوظة", text: logos.length ? `محفوظ: ${logos.length}` : "شعارات الشركاء والبرامج." },
     { id: "feedback", tone: "mint", title: "رأيك يهمنا", text: "قيّم التجربة وقل وش ناقصك." },
   ];
   const current = tiles.find((t) => t.id === view);
@@ -253,14 +264,17 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
         </div>
       ) : (
         <>
-          <Greeting name={who.name} />
+          <Greeting name={who.name} who={`${session.name}، ${session.manager ? "مدير الحساب" : "عضو"}`} />
           <nav className="tiles" aria-label="أقسام صفحتك">
             {tiles.map((t) => <a key={t.id} href={`#${t.id}`} style={{ "--c": `var(--${t.tone})` } as React.CSSProperties}><b>{t.title}</b><span>{t.text}</span></a>)}
           </nav>
         </>
       )}
 
-      {panel("calendar", <Calendar plan={plan} change={(next) => setState((s) => s && { ...s, plan: next })} />)}
+      {panel("calendar", <Calendar plan={plan} team={session.team} manager={session.manager} change={(next) => setState((s) => s && { ...s, plan: next })} />)}
+      {panel("ideas", <Ideas list={ideas} by={session.name} change={(next) => setState((s) => s && { ...s, ideas: next })} plan={(i) => { addPlan(i.text, ""); setState((s) => s && { ...s, ideas: (s.ideas ?? []).filter((x) => x.id !== i.id) }); location.hash = "calendar"; }} />)}
+      {panel("occasions", <Occasions today={today} add={addPlan} />)}
+      {panel("team", <Team space={space} manager={session.manager} names={session.team} />)}
       {panel("archive", <Archive list={archive} open={restore} remove={(id) => setState((s) => s && { ...s, archive: (s.archive ?? []).filter((x) => x.id !== id) })} />)}
       {panel("feedback", <Feedback space={space} />)}
 

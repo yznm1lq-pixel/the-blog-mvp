@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Login } from "@/components/gate";
-import { Join } from "@/components/join";
+import { InviteJoin, Join } from "@/components/join";
 import { define, isSpace, SPACES, spaceKeys, type SpaceId } from "@/lib/spaces";
 import { supabase } from "@/lib/supabase";
 
@@ -13,6 +13,14 @@ export default function PrivateDoor() {
   const router = useRouter();
   const [state, setState] = useState<{ step: "loading" | "login" | "join" | "pick" | "error"; pages: SpaceId[]; admin: boolean }>({ step: "loading", pages: [], admin: false });
   const [round, setRound] = useState(0);
+  const [invite, setInvite] = useState("");
+  // الرمز يُحفظ حتى لا يضيع لو مرّ العضو برسالة تأكيد البريد
+  useEffect(() => {
+    const token = new URLSearchParams(location.search).get("invite");
+    if (token) { localStorage.setItem("almodawana:invite", token); history.replaceState(null, "", "/private"); }
+    setInvite(localStorage.getItem("almodawana:invite") ?? "");
+  }, []);
+  const used = () => { localStorage.removeItem("almodawana:invite"); setInvite(""); again(); };
   const again = () => { setState((s) => ({ ...s, step: "loading" })); setRound((r) => r + 1); };
 
   useEffect(() => {
@@ -26,7 +34,7 @@ export default function PrivateDoor() {
       const slugs = data.map((r) => r.slug as string);
       const pages = slugs.filter(isSpace);
       const admin = slugs.includes("admin");
-      if (pages.length === 1 && !admin) return router.replace(`/${pages[0]}`);
+      if (pages.length === 1 && !admin && !localStorage.getItem("almodawana:invite") && !location.search.includes("invite=")) return router.replace(`/${pages[0]}`);
       if (pages.length) {
         const { data: rows } = await supabase.from("studio_spaces").select("slug,name").in("slug", pages);
         rows?.forEach((r) => define(r.slug, r.name));
@@ -53,9 +61,11 @@ export default function PrivateDoor() {
         <Link className="sitename" href="/" style={{ justifyContent: "center" }}><span className="drop" />المدونة</Link>
         <h1 style={{ textAlign: "center" }}>حساب خاص</h1>
       </header>
+      {invite && state.step === "login" && <p className="invite-banner">عندك دعوة لفريق. اختر «حساب جديد»، أو «دخول» إذا عندك حساب.</p>}
       {state.step === "login" && <Login path="/private" done={again} />}
-      {state.step === "join" && <Join done={again} />}
-      {state.step === "pick" && (
+      {invite && (state.step === "join" || state.step === "pick") && <InviteJoin token={invite} done={used} />}
+      {!invite && state.step === "join" && <Join done={again} />}
+      {!invite && state.step === "pick" && (
         <nav className="doors" aria-label="صفحاتك">
           {state.pages.map((id) => <Link key={id} className="glass pad" href={`/${id}`}>{SPACES[id]?.name ?? id}</Link>)}
           {state.admin && <Link className="glass pad admin-door" href="/admin">لوحة الإدارة</Link>}

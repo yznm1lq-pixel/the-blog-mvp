@@ -32,3 +32,5 @@ values ('maz', encode(sha256(convert_to(lower('الرمز-هنا'), 'utf8')), 'h
 
 ترحيل `lock_platform_admin`: يقفل إنشاء المساحات، ويضيف `studio_spaces` و`early_access` و`studio_joins` و`studio_feedback`، ودوال الأدمن `approve_join` و`admin_accounts`.
 لفتح المنصة لاحقاً: احذف التحويلات من `next.config.ts` وأعد `grant execute` على `create_workspace` و`join_workspace` للدور `authenticated`.
+
+ترحيل `team_roles_and_invites`: لكل عضو دور (`manager` أو `member`)، ومدير الصفحة يدعو برابط (`studio_invites`) ويقبل ويزيل عبر دوال `team_*`. أول معتمد في صفحة يصير مديرها. اعتماد المحتوى من المدير مقيد في الواجهة فقط.
