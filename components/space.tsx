@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { Session } from "@/components/gate";
+import { Offers } from "@/components/proposals";
 import { RequestTemplate } from "@/components/requests";
 import { supabase } from "@/lib/supabase";
 import { useCallback, useEffect, useState } from "react";
@@ -60,7 +61,7 @@ function Greeting({ name, who }: { name: string; who: string }) {
         <span>{date("gregory", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</span>
         <small>{date("islamic-umalqura", { day: "numeric", month: "long", year: "numeric" })}</small>
       </time>
-      <p className="saying"><b>يقولون</b>{saying(now.toLocaleDateString("en-CA"))}</p>
+      <p className="saying"><b>يقولون</b>{saying(now.toLocaleDateString("en-CA"))}<small className="muted">من كتابة المدونة، وتتغير كل يوم</small></p>
     </section>
   );
 }
@@ -376,6 +377,7 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
       ) : (
         <>
           <Greeting name={who.name} who={`${session.name}، ${session.manager ? "مدير الحساب" : "عضو"}`} />
+          <Offers space={space} brief />
           <Board plan={plan} occasions={own} today={today} write={writeIdea} addIdea={addIdea} />
           <MyDesk plan={plan} name={session.name} manager={session.manager} today={today} />
           {GROUPS.map((g) => (
@@ -461,6 +463,8 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
           <p role="status" className="muted">{status}</p>
         </section>
       )}
+
+      {view === "design" && <Offers space={space} />}
 
       {view === "design" && (templates ? (
         <>

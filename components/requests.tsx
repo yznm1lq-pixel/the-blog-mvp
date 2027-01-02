@@ -26,6 +26,7 @@ function identityLine(space: SpaceId) {
 
 export function RequestTemplate({ space, open = false }: { space: SpaceId; open?: boolean }) {
   const [text, setText] = useState("");
+  const [guide, setGuide] = useState(false);
   const [picked, setPicked] = useState<Answers>({});
   const [files, setFiles] = useState<Attached[]>([]);
   const [msg, setMsg] = useState("");
@@ -58,12 +59,14 @@ export function RequestTemplate({ space, open = false }: { space: SpaceId; open?
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
-    if (!text.trim()) return setMsg("اكتب وصف القالب أولاً.");
-    const details = { ...answers(picked), "الهوية المحفوظة": identityLine(space) };
+    const filled = answers(picked);
+    const idea = text.trim() || (files.length ? "بدون فكرة مكتوبة، شوف المحتوى المرفق." : Object.keys(filled).length ? "بدون فكرة مكتوبة، شوف الإجابات." : "");
+    if (!idea) return setMsg("اكتب فكرتك، أو ارفع محتوى، أو جاوب على الأسئلة.");
+    const details = { ...filled, "الهوية المحفوظة": identityLine(space) };
     if (JSON.stringify(details).length >= ANSWER_LIMIT) return setMsg("الإجابات طويلة. اختصرها شوي.");
     setBusy(true); setMsg("نرسل…");
     const { data: auth } = await supabase.auth.getSession();
-    const { data: row, error } = await supabase.from("studio_requests").insert({ slug: space, message: text.trim(), details, email: auth.session?.user.email ?? "" }).select("id").single();
+    const { data: row, error } = await supabase.from("studio_requests").insert({ slug: space, message: idea, details, email: auth.session?.user.email ?? "" }).select("id").single();
     if (error) { setBusy(false); return setMsg(error.message.includes("request limit") ? "عندك طلبين مفتوحين، وهذا الحد. يتاح لك طلب جديد بعد ما يجهز واحد منها." : "ما وصل الطلب. جرّب مرة ثانية."); }
     const failed: string[] = [];
     for (const f of files) {
@@ -71,7 +74,7 @@ export function RequestTemplate({ space, open = false }: { space: SpaceId; open?
       if (res.error) failed.push(f.name);
     }
     setBusy(false);
-    setText(""); setPicked({}); setFiles([]);
+    setText(""); setPicked({}); setFiles([]); setGuide(false);
     setMsg(failed.length ? `وصل طلبك، لكن ما وصلت: ${failed.join("، ")}` : "وصلنا طلبك.");
     refresh();
   }
@@ -83,24 +86,10 @@ export function RequestTemplate({ space, open = false }: { space: SpaceId; open?
       <details open={open}>
         <summary className="btn primary">اطلب قالب جديد</summary>
         <form className="stack brief" onSubmit={send}>
-          <p className="muted">كل ما كانت إجاباتك أدق، طلع القالب أقرب لكم. السؤال الأول وحده إجباري.</p>
-          <label className="field">وش القالب اللي تبيه؟<textarea rows={3} required maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder="مثال: قالب إعلان لقاء شهري، نستخدمه كل أول خميس" /></label>
-          {QUESTIONS.map((q) => q.options ? (
-            <fieldset key={q.key}>
-              <legend>{q.label}</legend>
-              <div className="row">
-                {q.options.map((o) => {
-                  const list = (picked[q.key] as string[] | undefined) ?? [];
-                  return <button type="button" key={o} className={`btn small${list.includes(o) ? " primary" : ""}`} aria-pressed={list.includes(o)} onClick={() => set(q.key, list.includes(o) ? list.filter((x) => x !== o) : q.one ? [o] : [...list, o])}>{o}</button>;
-                })}
-              </div>
-            </fieldset>
-          ) : (
-            <label key={q.key} className="field">{q.label}<textarea rows={q.rows ?? 2} maxLength={800} value={(picked[q.key] as string | undefined) ?? ""} onChange={(e) => set(q.key, e.target.value)} placeholder={q.hint} /></label>
-          ))}
+          <p className="muted">ارفع محتواك واكتب فكرتك، ونرجع لك بخيارين أو ثلاثة تختار منها.</p>
           <div className="drop-files" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); attach([...e.dataTransfer.files]); }}>
-            <b>مرفقاتكم</b>
-            <span className="muted">شعارات، منشورات سابقة، تصاميم تعجبكم، دليل الهوية. اسحبها هنا أو اخترها. صور أو PDF أو ملفات تصميم، لين {MAX_FILES} ملفات، 4 ميجا للملف.</span>
+            <b>ارفع محتواك</b>
+            <span className="muted">المحتوى اللي بيدخل القالب، ومعه أي منشورات سابقة أو تصاميم تعجبك. اسحبها هنا أو اخترها. صور أو PDF أو ملفات تصميم، لين {MAX_FILES} ملفات، 4 ميجا للملف.</span>
             <label className="btn small primary">اختر ملفات<input type="file" multiple hidden accept="image/*,.pdf,.ai,.psd,.svg,.zip,.doc,.docx,.ppt,.pptx" onChange={(e) => { attach([...(e.target.files ?? [])]); e.target.value = ""; }} /></label>
             {files.length > 0 && (
               <ul>
@@ -114,6 +103,23 @@ export function RequestTemplate({ space, open = false }: { space: SpaceId; open?
               </ul>
             )}
           </div>
+          <label className="field">وش فكرتك؟<textarea rows={4} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder="مثال: قالب إعلان لقاء شهري، نستخدمه كل أول خميس" /></label>
+          <button type="button" className="btn small" style={{ justifySelf: "start" }} aria-expanded={guide} onClick={() => setGuide(!guide)}>ما في بالك شي؟ جاوب على التالي</button>
+          {guide && <>
+          {QUESTIONS.map((q) => q.options ? (
+            <fieldset key={q.key}>
+              <legend>{q.label}</legend>
+              <div className="row">
+                {q.options.map((o) => {
+                  const list = (picked[q.key] as string[] | undefined) ?? [];
+                  return <button type="button" key={o} className={`btn small${list.includes(o) ? " primary" : ""}`} aria-pressed={list.includes(o)} onClick={() => set(q.key, list.includes(o) ? list.filter((x) => x !== o) : q.one ? [o] : [...list, o])}>{o}</button>;
+                })}
+              </div>
+            </fieldset>
+          ) : (
+            <label key={q.key} className="field">{q.label}<textarea rows={q.rows ?? 2} maxLength={800} value={(picked[q.key] as string | undefined) ?? ""} onChange={(e) => set(q.key, e.target.value)} placeholder={q.hint} /></label>
+          ))}
+          </>}
           <button className="btn primary" style={{ justifySelf: "start" }} disabled={busy}>أرسل الطلب</button>
         </form>
       </details>

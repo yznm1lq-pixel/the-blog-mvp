@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Dashboard, type PageStat } from "@/components/dashboard";
 import { AccountsAdmin } from "@/components/accounts-admin";
 import { EarlyList, type Early } from "@/components/early-admin";
+import { SendOffers } from "@/components/proposals";
 import { day, RequestFiles, STATUS, type Row } from "@/components/requests";
 import { placeLink } from "@/lib/place";
 import { supabase } from "@/lib/supabase";
@@ -122,6 +123,7 @@ export default function Admin() {
               {r.image && <a href={r.image} download="inspiration"><img src={r.image} alt="صورة الإلهام" className="ask-thumb" /></a>}
               {r.details && <dl className="answers">{Object.entries(r.details).map(([q, a]) => <div key={q}><dt>{q}</dt><dd>{String(a)}</dd></div>)}</dl>}
               <RequestFiles id={r.id} />
+              <SendOffers id={r.id} sent={load} />
               <span className="muted"><bdi>{r.email}</bdi>، {day(r.created_at)}</span>
               <select aria-label="حالة الطلب" value={r.status} onChange={(e) => mark("studio_requests", "id", r.id, e.target.value)}>{Object.entries(STATUS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
             </li>

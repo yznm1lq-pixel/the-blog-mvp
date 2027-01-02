@@ -1,5 +1,6 @@
 "use client";
 
+import { useCaptcha } from "@/components/captcha";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { setMediaStudio } from "@/lib/media";
 import { define, SPACES, spaceKeys, type SpaceId } from "@/lib/spaces";
@@ -137,12 +138,14 @@ export function Login({ path, done }: { path: string; done: () => void }) {
   const [password, setPassword] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const captcha = useCaptcha();
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setMsg("");
     const res = mode === "in"
-      ? await supabase.auth.signInWithPassword({ email, password })
-      : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${location.origin}${path}` } });
+      ? await supabase.auth.signInWithPassword({ email, password, options: { captchaToken: captcha.token } })
+      : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${location.origin}${path}`, captchaToken: captcha.token } });
+    captcha.reset();
     setBusy(false);
     if (res.error) setMsg(explain(res.error.message));
     else if (res.data.session) done();
@@ -156,7 +159,8 @@ export function Login({ path, done }: { path: string; done: () => void }) {
       </div>
       <label className="field">البريد<input type="email" dir="ltr" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
       <label className="field">كلمة المرور<input type="password" dir="ltr" required minLength={8} autoComplete={mode === "in" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-      <button className="btn primary" disabled={busy}>{mode === "in" ? "ادخل" : "أنشئ الحساب"}</button>
+      {captcha.widget}
+      <button className="btn primary" disabled={busy || captcha.waiting}>{mode === "in" ? "ادخل" : "أنشئ الحساب"}</button>
       <p role="status">{msg}</p>
     </form>
   );

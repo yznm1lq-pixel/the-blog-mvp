@@ -730,6 +730,10 @@ body { font-size: 17px; }
 /* طلب القالب */
 .ask summary { display: inline-block; cursor: pointer; list-style: none; }
 .brief { margin-top: 16px; }
+.offers { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 16px; }
+.offers li { display: grid; gap: 8px; align-content: start; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 18px; }
+.offers img { width: 100%; max-height: 320px; object-fit: contain; border-radius: 10px; }
+.offers-note { justify-self: start; }
 .brief fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; min-width: 0; }
 .brief legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 .drop-files { display: grid; gap: 10px; justify-items: start; padding: 24px; border: 2px dashed var(--line); border-radius: 18px; }
