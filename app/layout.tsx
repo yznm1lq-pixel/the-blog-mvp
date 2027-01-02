@@ -31,21 +31,27 @@ import "@fontsource/changa/500.css";
 import "@fontsource/changa/600.css";
 import "@fontsource/changa/700.css";
 import "@fontsource/changa/800.css";
-import "@fontsource/markazi-text/500.css";
-import "@fontsource/markazi-text/700.css";
+import "@fontsource/reem-kufi/500.css";
+import "@fontsource/reem-kufi/700.css";
+import { ThemeToggle } from "@/components/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "المدونة | منصة صناعة المحتوى",
   description: "منصة عربية لصناعة المحتوى. قريباً.",
 };
-export const viewport: Viewport = { themeColor: "#ffffff" };
+export const viewport: Viewport = { themeColor: "#f3f1ea" };
+
+// يطبّق الوضع المحفوظ قبل أول رسم، حتى لا تومض الصفحة
+const THEME = `try{var t=localStorage.getItem("almodawana:theme");document.documentElement.dataset.theme=t||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl">
+    <html lang="ar" dir="rtl" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: THEME }} /></head>
       <body>
         {children}
+        <ThemeToggle />
       </body>
     </html>
   );

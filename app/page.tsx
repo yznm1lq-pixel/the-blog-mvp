@@ -3,12 +3,12 @@ import { EarlyAccess } from "@/components/early-access";
 import { Support } from "@/components/support";
 
 const SOON = [
-  { tone: "tomato", size: "big", title: "مصمم الشرائح", text: "تكتب المحتوى ويطلع لك منشور بهويتك." },
-  { tone: "sun", size: "", title: "المسار", text: "كل فكرة لها صاحب وموعد." },
-  { tone: "lilac", size: "", title: "المحبرة", text: "مكان هادي تكتب فيه." },
-  { tone: "leaf", size: "wide", title: "النشرات", text: "نشرتك تنشرها وتجدولها من نفس المكان." },
-  { tone: "sky", size: "wide", title: "الأرقام", text: "تعرف وش اللي وصل للناس." },
-  { tone: "rose", size: "wide", title: "المكتب", text: "فريقك كله قدامك." },
+  { tone: "tangerine", size: "big", title: "مصمم الشرائح", text: "تكتب المحتوى ويطلع لك منشور بهويتك." },
+  { tone: "lime", size: "", title: "المسار", text: "كل فكرة لها صاحب وموعد." },
+  { tone: "violet", size: "", title: "المحبرة", text: "مكان هادي تكتب فيه." },
+  { tone: "mint", size: "wide", title: "النشرات", text: "نشرتك تنشرها وتجدولها من نفس المكان." },
+  { tone: "cobalt", size: "wide", title: "الأرقام", text: "تعرف وش اللي وصل للناس." },
+  { tone: "pink", size: "wide", title: "المكتب", text: "فريقك كله قدامك." },
 ];
 
 export default function ComingSoon() {
@@ -20,7 +20,7 @@ export default function ComingSoon() {
       </nav>
 
       <header className="mn-hero">
-        <h1>المحتوى اللي يشبهك<br /><mark>قريباً</mark></h1>
+        <h1>المحتوى اللي يشبهك<br />قريباً<span className="mn-caret" aria-hidden="true" /></h1>
         <p>منصة عربية تجمع الفكرة والكتابة والتصميم والنشر في مكان واحد.</p>
         <a className="btn primary" href="#early">احصل على تجربة مسبقة</a>
       </header>

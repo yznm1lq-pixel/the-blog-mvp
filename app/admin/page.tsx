@@ -14,12 +14,12 @@ type Account = { email: string; pages: string; joined: string; last_seen: string
 type Data = { joins: Join[]; requests: Row[]; feedback: Note[]; reports: Report[]; early: Early[]; accounts: Account[]; spaces: { slug: string; name: string }[] };
 
 const TABS = [
-  { id: "joins", tone: "tomato", label: "طلبات انضمام" },
-  { id: "requests", tone: "sun", label: "طلبات قوالب" },
-  { id: "feedback", tone: "leaf", label: "تقييمات" },
-  { id: "reports", tone: "sky", label: "بلاغات الدعم" },
-  { id: "early", tone: "rose", label: "تجربة مسبقة" },
-  { id: "accounts", tone: "lilac", label: "حسابات فعّالة" },
+  { id: "joins", tone: "tangerine", label: "طلبات انضمام" },
+  { id: "requests", tone: "lime", label: "طلبات قوالب" },
+  { id: "feedback", tone: "mint", label: "تقييمات" },
+  { id: "reports", tone: "cobalt", label: "بلاغات الدعم" },
+  { id: "early", tone: "pink", label: "تجربة مسبقة" },
+  { id: "accounts", tone: "violet", label: "حسابات فعّالة" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 

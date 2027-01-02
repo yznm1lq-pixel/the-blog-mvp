@@ -226,12 +226,12 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
   const templates = SPACES[space].templates;
   const next = [...plan].filter((x) => x.status !== "published").sort((x, y) => (x.date || "9999").localeCompare(y.date || "9999"))[0];
   const tiles = [
-    { id: "design", tone: "tomato", title: templates ? "صمّم منشور" : "قوالبك", text: templates ? "اختر النوع، اكتب، ونزّل." : "اطلب قالبك ونصممه لك." },
-    { id: "calendar", tone: "sun", title: "تقويم المحتوى", text: next ? `التالي: ${next.title} (${STAGES[next.status]})` : "رتّب وش بتنشر ومتى." },
-    ...(templates ? [{ id: "archive", tone: "lilac", title: "أرشيفي", text: archive.length ? `تصاميمك المحفوظة: ${archive.length}` : "تصاميمك المحفوظة ترجع لها." }] : []),
-    { id: "identity", tone: "sky", title: "الهوية", text: "شعارك وخطك واسمك." },
-    { id: "logos", tone: "rose", title: "الشعارات المحفوظة", text: logos.length ? `محفوظ: ${logos.length}` : "شعارات الشركاء والبرامج." },
-    { id: "feedback", tone: "leaf", title: "رأيك يهمنا", text: "قيّم التجربة وقل وش ناقصك." },
+    { id: "design", tone: "tangerine", title: templates ? "صمّم منشور" : "قوالبك", text: templates ? "اختر النوع، اكتب، ونزّل." : "اطلب قالبك ونصممه لك." },
+    { id: "calendar", tone: "lime", title: "تقويم المحتوى", text: next ? `التالي: ${next.title} (${STAGES[next.status]})` : "رتّب وش بتنشر ومتى." },
+    ...(templates ? [{ id: "archive", tone: "violet", title: "أرشيفي", text: archive.length ? `تصاميمك المحفوظة: ${archive.length}` : "تصاميمك المحفوظة ترجع لها." }] : []),
+    { id: "identity", tone: "cobalt", title: "الهوية", text: "شعارك وخطك واسمك." },
+    { id: "logos", tone: "pink", title: "الشعارات المحفوظة", text: logos.length ? `محفوظ: ${logos.length}` : "شعارات الشركاء والبرامج." },
+    { id: "feedback", tone: "mint", title: "رأيك يهمنا", text: "قيّم التجربة وقل وش ناقصك." },
   ];
   const current = tiles.find((t) => t.id === view);
   const panel = (id: string, children: React.ReactNode) => view === id && <section className="glass pad stack">{children}</section>;

@@ -24,6 +24,7 @@
     "@fontsource/markazi-text": "^6.0.3",
     "@fontsource/noto-naskh-arabic": "^5.3.1",
     "@fontsource/readex-pro": "^5.3.1",
+    "@fontsource/reem-kufi": "^6.0.2",
     "@fontsource/tajawal": "^5.3.1",
     "@supabase/supabase-js": "^2.121.0",
     "jspdf": "^4.2.1",

@@ -10,6 +10,8 @@ const EXPLAIN: Record<string, string> = {
   "Invalid login credentials": "البريد أو كلمة المرور غير صحيحة.",
   "Email not confirmed": "البريد لم يؤكَّد بعد. افتح رسالة التأكيد.",
   "User already registered": "هذا البريد مسجّل. اختر «دخول».",
+  "Email address not authorized": "التسجيل الجديد متوقف مؤقتاً. تواصل مع من دعاك.",
+  "email rate limit exceeded": "طلبات التسجيل كثيرة الآن. جرّب بعد ساعة.",
 };
 const explain = (m: string) => EXPLAIN[m] ?? `تعذّر التنفيذ: ${m}`;
 
