@@ -13,3 +13,17 @@
 ## صفحة النشرات
 لا تظهر في `/nashrat` إلا نشرات المساحات المعتمدة (الرابط المباشر للنشرة يعمل دائماً).
 لاعتماد مساحة: Table Editor ← `workspaces` ← فعّل `listed`. ترحيل: `publications_listing_approval`.
+
+## الصفحات الخاصة (`/rowad` و`/maz` و`/yazan`)
+
+ترحيل `private_studios` يضيف جداول `studio_members` و`studio_codes` و`studio_states` و`studio_media` ودالة `claim_studio`.
+لا يقرأ البيانات أو يعدّلها إلا عضو في الصفحة (RLS)، والعضوية لا تُنال إلا برمز تفعيل يُستخدم مرة واحدة.
+
+لإصدار رمز جديد (يُخزَّن مجزّأً فقط):
+
+```sql
+insert into studio_codes (slug, code_hash)
+values ('maz', encode(sha256(convert_to(lower('الرمز-هنا'), 'utf8')), 'hex'));
+```
+
+لسحب وصول شخص: احذف صفه من `studio_members`.

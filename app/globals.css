@@ -357,3 +357,23 @@ input[type="checkbox"] { width: auto; }
 .wordmark { display: grid; place-items: center; min-height: 240px; padding: 24px; border-radius: 18px; background: repeating-conic-gradient(#eef1f0 0 25%, #fff 0 50%) 0 0 / 24px 24px; }
 .wordmark.dark { background: #0b111f; }
 .wordmark canvas { max-width: 100%; max-height: 260px; height: auto; width: auto; }
+
+/* الصفحات الخاصة: الترحيب، الأقسام المطوية، الدخول */
+.greet { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; padding: 26px 28px; border-radius: 22px; background: var(--p); color: #fff; }
+.greet h1 { font: 800 clamp(30px, 5vw, 46px)/1.25 var(--head); margin: 0; }
+.greet p { margin: 4px 0 0; font-size: 19px; }
+.greet time { font: 800 clamp(26px, 4vw, 38px) var(--head); font-variant-numeric: tabular-nums; }
+.rowad .fold { padding-block: 0; }
+.rowad .fold > summary { display: flex; align-items: center; gap: 12px; margin: 0; padding-block: 16px; font: 700 18px var(--head); list-style: none; }
+.rowad .fold > summary::-webkit-details-marker { display: none; }
+.rowad .fold > summary::after { content: "+"; margin-inline-start: auto; font-size: 24px; line-height: 1; }
+.rowad .fold[open] > summary::after { content: "−"; }
+.rowad .fold > summary:focus-visible { outline: 2px solid var(--p); outline-offset: 2px; }
+.rowad .fold > .stack, .rowad .fold > .seg { margin-bottom: 18px; }
+.rowad .fields.one { grid-template-columns: minmax(0, 1fr); }
+.rowad .studio { grid-template-columns: minmax(0, 1fr) 380px; }
+.rowad .panel .two-slots { grid-template-columns: minmax(0, 1fr); }
+.gate { max-width: 460px; margin-inline: auto; padding-inline: 18px; align-content: center; }
+.gate header { text-align: center; }
+.gate h1 { font: 800 34px var(--head); margin: 0; }
+@media (max-width: 1150px) { .rowad .studio { grid-template-columns: minmax(0, 1fr); } }

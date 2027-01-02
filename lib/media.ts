@@ -7,6 +7,10 @@ import { supabase } from "./supabase";
 // عند العمل في مساحة سحابية تُرفع الصور ليراها بقية الفريق
 let workspace = "";
 export const setMediaWorkspace = (ws: string) => { workspace = ws; };
+// وفي الصفحة الخاصة ترفعها المزامنة، ونجلب من القاعدة ما ليس في المتصفح
+let studio = "";
+export const setMediaStudio = (slug: string) => { studio = slug; };
+export const localMedia = (id: string) => get(id);
 
 const open = () =>
   new Promise<IDBDatabase>((res, rej) => {
@@ -33,7 +37,13 @@ export async function mediaData(id: string): Promise<string | undefined> {
     return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
   }
   const local = await get(id);
-  if (local || !workspace) return local;
+  if (local) return local;
+  if (studio) {
+    const { data } = await supabase.from("studio_media").select("data").eq("slug", studio).eq("id", id).maybeSingle();
+    if (data) await put(id, data.data);
+    return data?.data;
+  }
+  if (!workspace) return local;
   const { data } = await supabase.from("media").select("data").eq("workspace_id", workspace).eq("id", id).maybeSingle();
   if (data) await put(id, data.data);
   return data?.data;

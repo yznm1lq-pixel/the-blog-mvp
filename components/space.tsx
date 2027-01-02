@@ -1,0 +1,291 @@
+"use client";
+
+import Link from "next/link";
+import type { Session } from "@/components/gate";
+import { useCallback, useEffect, useState } from "react";
+import { StudioView } from "@/components/studio";
+import { cutout } from "@/lib/cutout";
+import { SIZES, type Design } from "@/lib/design";
+import { FONTS } from "@/lib/fonts";
+import { applyMarks, loadLogos, logoId as newLogoId, MAX_ON_PAGE, storeLogos, type Marks, type SavedLogo } from "@/lib/logos";
+import { loadImage, mediaData, saveImage } from "@/lib/media";
+import { buildRowad, CATS, TEMPLATES, type Cat, type Content, type Identity, type Kind } from "@/lib/rowad";
+import { loadState, type Saved } from "@/lib/rowad-state";
+import { rolesOf, SPACES, spaceKeys, type SpaceId } from "@/lib/spaces";
+import { defaultBrand } from "@/lib/seed";
+
+const TITLES: Record<Cat, string> = { workshop: "قوالب الورش", session: "قوالب الجلسات", knowledge: "قوالب المحتوى المعرفي" };
+
+/** بصمة قصيرة لما يُبنى منه التصميم */
+const hash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return h.toString(36); };
+
+/** التحية والساعة */
+function Greeting({ name }: { name: string }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 10_000); return () => clearInterval(t); }, []);
+  return (
+    <section className="greet">
+      <div>
+        <h1>{now.getHours() < 12 ? "صباح الإبداع" : "مساء الإبداع"}</h1>
+        <p>أهلاً ب{/^[\u0600-\u06FF]/.test(name) ? "" : "ـ"}{name}</p>
+      </div>
+      <time dateTime={now.toISOString()}>{now.toLocaleTimeString("ar-SA-u-nu-latn", { hour: "numeric", minute: "2-digit" })}</time>
+    </section>
+  );
+}
+
+export function SpaceStudio({ space, session }: { space: SpaceId; session: Session }) {
+  const keys = spaceKeys(space);
+  const [open, setOpen] = useState<Cat | null>(null);
+  const [state, setState] = useState<Saved | null>(null);
+  const [status, setStatus] = useState("");
+  const [round, setRound] = useState(0);
+  const [logos, setLogos] = useState<SavedLogo[]>([]);
+
+  useEffect(() => { setLogos(loadLogos(keys.logos)); setState(loadState(space)); }, [space, keys.logos]);
+  useEffect(() => {
+    if (!state) return;
+    try { localStorage.setItem(keys.state, JSON.stringify(state)); } catch { setStatus("مساحة المتصفح ممتلئة، فلن يُحفظ آخر تعديل."); }
+  }, [state, keys.state]);
+
+  // أي تغيير في الشعارات ينعكس فوراً على التصاميم المفتوحة
+  const sig = state ? JSON.stringify([state.marks, state.marks.selected.map((id) => logos.find((l) => l.id === id)?.src)]) : "";
+  useEffect(() => {
+    if (!state || state.sig === sig) return;
+    const orgSrcs = ["logo", state.identity.logo, state.identity.logoLight];
+    const designs = Object.fromEntries(Object.entries(state.designs).map(([cat, d]) => [cat, { ...d!, slides: applyMarks(d!.slides, state.marks, logos, orgSrcs, SIZES[d!.size].h) }]));
+    setState({ ...state, designs, sig });
+    setRound((r) => r + 1);
+  }, [state, sig, logos]);
+
+  // الشعار الداكن يُرسم عنصراً باسم logo في المحرر، فنحتاج بياناته
+  const logoId = state?.identity.logo;
+  const [logoData, setLogoData] = useState("");
+  useEffect(() => {
+    if (logoId) mediaData(logoId).then((d) => setLogoData(d ?? ""), () => setLogoData(""));
+  }, [logoId]);
+
+  const identity = useCallback((p: Partial<Identity>) => setState((s) => s && { ...s, identity: { ...s.identity, ...p } }), []);
+  const content = (p: Partial<Content>) => setState((s) => s && { ...s, contents: { ...s.contents, [s.cat]: { ...s.contents[s.cat], ...p } } });
+  const saveDesign = useCallback((_: string, p: { design: Design }) => setState((s) => s && { ...s, designs: { ...s.designs, [s.cat]: p.design } }), []);
+
+  if (!state) return <div className="boot" role="status">لحظة…</div>;
+  const { identity: who, marks } = state;
+  const cat = open ?? state.cat;
+  const roles = rolesOf(who);
+  const c = state.contents[cat], design = state.designs[cat];
+  const setMarks = (p: Partial<Marks>) => setState((s) => s && { ...s, marks: { ...s.marks, ...p } });
+  function keep(next: SavedLogo[], done: string) {
+    setLogos(next);
+    setStatus(storeLogos(keys.logos, next) ? done : "تعذّر الحفظ في هذا المتصفح.");
+  }
+  /** يرفع شعاراً جديداً، أو يستبدل صورة شعار محفوظ */
+  async function saveLogo(file?: File, id?: string) {
+    if (!file) return;
+    try {
+      const src = await saveImage(file);
+      const img = await loadImage((await mediaData(src))!);
+      const ratio = img.naturalWidth / img.naturalHeight || 1;
+      if (id) keep(logos.map((l) => (l.id === id ? { id, name: l.name, src, ratio } : l)), "حدّثنا الشعار.");
+      else {
+        const added = { id: newLogoId(), name: file.name.replace(/\.[^.]+$/, ""), src, ratio };
+        keep([...logos, added], "حفظنا الشعار.");
+        if (marks.selected.length < MAX_ON_PAGE) setMarks({ selected: [...marks.selected, added.id] });
+      }
+    } catch {
+      setStatus("تعذّرت قراءة الشعار. جرّب PNG أو JPG.");
+    }
+  }
+  const shownIds = marks.selected.filter((id) => logos.some((l) => l.id === id));
+  const brand = { ...defaultBrand(), name: who.name, handle: who.handle, tagline: who.hashtag, logo: logoData, roles, palette: [roles.primary, roles.secondary, "#ffffff", roles.ink], headFont: who.font, bodyFont: who.font };
+
+  async function uploadLogo(key: "logo" | "logoLight", file?: File) {
+    if (!file) return;
+    try {
+      const src = await saveImage(file);
+      identity({ [key]: src });
+      setStatus("تم رفع الشعار.");
+    } catch {
+      setStatus("تعذّرت قراءة الشعار. جرّب PNG أو JPG.");
+    }
+  }
+
+  const person = async (file: File) => saveImage(await cutout(file));
+
+  async function photo(key: "photo" | "cover" | "hostPhoto", file?: File) {
+    if (!file) return;
+    setStatus(key !== "cover" ? "نفرّغ خلفية الصورة… أول مرة تأخذ وقتاً أطول." : "نرفع الصورة…");
+    try {
+      content({ [key]: key !== "cover" ? await person(file) : await saveImage(file) });
+      setStatus("الصورة جاهزة.");
+    } catch {
+      setStatus("تعذّرت معالجة الصورة. جرّب صورة أوضح بصيغة PNG أو JPG.");
+    }
+  }
+
+  const field = (label: string, key: "title" | "tag" | "presenter" | "closing" | "bio" | "event" | "date" | "time" | "place" | "host" | "hostBio" | "program", wide = false) => (
+    <label className={`field${wide ? " wide" : ""}`}>{label}<input value={c[key]} onChange={(e) => content({ [key]: e.target.value })} /></label>
+  );
+  const picker = (key: "photo" | "cover" | "hostPhoto", label: string, hint: string) => (
+    <div className="drop-slot">
+      <b>{label}</b><span className="muted">{hint}</span>
+      <div className="row">
+        <label className="btn small primary">{c[key] ? "بدّلها" : "ارفع صورة"}<input type="file" hidden accept="image/*" onChange={(e) => { photo(key, e.target.files?.[0]); e.target.value = ""; }} /></label>
+        {c[key] && <button className="btn small" onClick={() => content({ [key]: "" })}>أزلها</button>}
+        {c[key] && <span className="chip">مرفوعة</span>}
+      </div>
+    </div>
+  );
+  const logoPicker = (key: "logo" | "logoLight", label: string, dark: boolean) => (
+    <div className={`drop-slot${dark ? " dark" : ""}`}>
+      <b>{label}</b>
+      <LogoPreview src={who[key]} />
+      <label className="btn small">ارفع<input type="file" hidden accept="image/*" onChange={(e) => { uploadLogo(key, e.target.files?.[0]); e.target.value = ""; }} /></label>
+    </div>
+  );
+
+  const shown = logos.filter((l) => shownIds.includes(l.id));
+  const source = hash(JSON.stringify([c, who, marks, shown.map((l) => l.src)]));
+
+  const colorField = (label: string, key: "primary" | "secondary") => (
+    <label className="field">{label}<input type="color" value={who.colors![key]} onChange={(e) => identity({ colors: { ...who.colors!, [key]: e.target.value } })} /></label>
+  );
+  const sizes = [["0.75", "صغير"], ["1", "متوازن"], ["1.3", "كبير"]] as const;
+  const sizeSelect = (label: string, value: number, set: (v: number) => void) => (
+    <label className="field">{label}<select value={String(value)} onChange={(e) => set(Number(e.target.value))}>{sizes.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+  );
+  const form = (
+    <div className="stack">
+      <div className="seg" role="group" aria-label="نوع التصميم" style={{ justifySelf: "start" }}>
+        {([["image", "صورة"], ["slides", "شرائح"]] as [Kind, string][]).map(([k, l]) => <button key={k} aria-pressed={c.kind === k} onClick={() => content({ kind: k })}>{l}</button>)}
+      </div>
+      <div className="fields one">
+        {field("العنوان", "title")}
+        {cat === "knowledge" && <>{field("التصنيف", "tag")}{field("الكاتب", "presenter")}{field("التاريخ", "date")}</>}
+        {cat === "workshop" && <>{field("نوع الفعالية", "event")}{field("المقدّم", "presenter")}{field("نبذة المقدّم", "bio")}</>}
+        {cat === "session" && <>{field("الضيف", "presenter")}{field("نبذة الضيف", "bio")}{field("اسم المحاور", "host")}{field("نبذة المحاور", "hostBio")}</>}
+        {cat !== "knowledge" && <>{field("التاريخ", "date")}{field("الوقت", "time")}{field("المكان", "place")}</>}
+        <label className="field">{cat === "knowledge" ? "المتن" : "المحاور"}<textarea rows={9} value={c.body} onChange={(e) => content({ body: e.target.value })} /></label>
+        <p className="muted">ابدأ عنوان النقطة بـ ## ، والقائمة بـ - ، والاقتباس بـ &gt; . الاقتباس يظهر في الخاتمة.</p>
+        {c.kind === "slides" && field("جملة الخاتمة", "closing")}
+      </div>
+      {cat === "workshop" && picker("photo", "صورة المقدّم", "نفرّغ خلفيتها تلقائياً داخل متصفحك.")}
+      {cat === "session" && picker("photo", "صورة الضيف", "نفرّغ خلفيتها تلقائياً داخل متصفحك.")}
+      {cat === "session" && picker("hostPhoto", "صورة المحاور", "تتفرغ تلقائياً.")}
+      {cat === "knowledge" && picker("cover", "صورة الغلاف", "تظهر في إطارات الصور بالقوالب.")}
+      {cat === "session" && (
+        <details>
+          <summary>محطات الضيف</summary>
+          <div className="fields one">
+            {field("اسم البرنامج", "program")}
+            <label className="field">المحطات<textarea rows={6} value={c.stations} onChange={(e) => content({ stations: e.target.value })} /></label>
+            <p className="muted">كل سطر محطة: السنة | العنوان | الوصف</p>
+            <div className="row">
+              <Link className="btn small" href={`/${space}/logo`}>صمّم شعاراً نصياً للبرنامج</Link>
+              {c.programLogo && <><span className="chip">شعار البرنامج مضاف</span><button className="btn small" onClick={() => content({ programLogo: "" })}>أزله</button></>}
+            </div>
+          </div>
+        </details>
+      )}
+      <p role="status" className="muted">{status}</p>
+    </div>
+  );
+
+  return (
+    <main className="rowad" style={{ "--p": roles.primary, "--ink": roles.ink, "--a": roles.secondary, "--soft": roles.soft, "--line": roles.soft, "--head": `"${who.font}"`, "--body": `"${who.font}"` } as React.CSSProperties}>
+      <header className="row between">
+        <a className="sitename" href="/"><span className="drop" />المدونة</a>
+        <div className="row">
+          <span className="muted" role="status">{session.saved}</span>
+          <Link className="btn small" href={`/${space}/logo`}>الشعارات النصية</Link>
+          <button className="btn small" title={session.email} onClick={session.signOut}>خروج</button>
+        </div>
+      </header>
+
+      <Greeting name={who.name} />
+
+      <details className="glass pad fold">
+        <summary>الهوية</summary>
+        <div className="stack">
+        <div className="two-slots">
+          {logoPicker("logo", "الشعار الداكن، للخلفيات الفاتحة", false)}
+          {logoPicker("logoLight", "الشعار الفاتح، للخلفيات الداكنة", true)}
+        </div>
+        <div className="fields">
+          <label className="field">اسم الجهة<input value={who.name} onChange={(e) => identity({ name: e.target.value })} /></label>
+          <label className="field">الحساب<input dir="ltr" value={who.handle} onChange={(e) => identity({ handle: e.target.value })} /></label>
+          <label className="field">الوسم<input value={who.hashtag} onChange={(e) => identity({ hashtag: e.target.value })} /></label>
+          <label className="field">الخط<select value={who.font} onChange={(e) => identity({ font: e.target.value })}>{FONTS.map((f) => <option key={f}>{f}</option>)}</select></label>
+        </div>
+          {who.colors && <div className="fields">{colorField("اللون الأساسي (غامق)", "primary")}{colorField("اللون الثاني", "secondary")}</div>}
+          <button className="btn small" style={{ justifySelf: "start" }} onClick={() => identity({ ...SPACES[space].identity })}>{space === "rowad" ? "هوية أكاديمية رواد" : "أعد الهوية المبدئية"}</button>
+        </div>
+      </details>
+
+      <details className="glass pad fold">
+        <summary>الشعارات المحفوظة</summary>
+        <div className="stack">
+          <div className="row">
+            <label className="btn small primary">ارفع شعاراً<input type="file" hidden accept="image/*" onChange={(e) => { saveLogo(e.target.files?.[0]); e.target.value = ""; }} /></label>
+            <Link className="btn small" href={`/${space}/logo`}>صمّم شعاراً نصياً</Link>
+          </div>
+        <p className="muted">اختيارية، وبحد أقصى {MAX_ON_PAGE}. تظهر في الزاوية المقابلة لشعار الجهة.</p>
+        {logos.length === 0 && <p className="muted">لا شعارات محفوظة بعد.</p>}
+        <ul className="logo-list">
+          {logos.map((l) => (
+            <li key={l.id}>
+              <div className="thumb"><LogoPreview src={l.src} /></div>
+              <input aria-label="اسم الشعار" value={l.name} maxLength={40} onChange={(e) => keep(logos.map((x) => (x.id === l.id ? { ...x, name: e.target.value } : x)), "")} />
+              <label className="check"><input type="checkbox" checked={shownIds.includes(l.id)} disabled={!shownIds.includes(l.id) && shownIds.length >= MAX_ON_PAGE} onChange={(e) => setMarks({ selected: e.target.checked ? [...shownIds, l.id] : shownIds.filter((x) => x !== l.id) })} />يظهر في القوالب</label>
+              {shownIds.includes(l.id) && sizeSelect("حجمه", marks.sizes[l.id] ?? 1, (v) => setMarks({ sizes: { ...marks.sizes, [l.id]: v } }))}
+              <div className="row">
+                {l.text && <Link className="btn small" href={`/${space}/logo?edit=${l.id}`}>عدّل النص</Link>}
+                <label className="btn small">استبدل الصورة<input type="file" hidden accept="image/*" onChange={(e) => { saveLogo(e.target.files?.[0], l.id); e.target.value = ""; }} /></label>
+                <button className="btn small" onClick={() => { if (confirm(`حذف «${l.name}» من الشعارات المحفوظة؟`)) { keep(logos.filter((x) => x.id !== l.id), "حذفنا الشعار."); setMarks({ selected: shownIds.filter((x) => x !== l.id) }); } }}>احذف</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="fields">
+          <label className="field">مكان ظهورها<select value={marks.on} onChange={(e) => setMarks({ on: e.target.value as Marks["on"] })}><option value="ends">الغلاف والخاتمة</option><option value="all">كل الصفحات</option></select></label>
+          <label className="check"><input type="checkbox" checked={!marks.hideOrg} onChange={(e) => setMarks({ hideOrg: !e.target.checked })} />أظهر شعار الجهة</label>
+          <label className="field">جهة شعار الجهة<select value={marks.orgSide} onChange={(e) => setMarks({ orgSide: e.target.value as Marks["orgSide"] })}><option value="">حسب القالب</option><option value="right">اليمين</option><option value="left">اليسار</option></select></label>
+          {sizeSelect("حجم شعار الجهة", marks.orgScale, (v) => setMarks({ orgScale: v }))}
+        </div>
+        </div>
+      </details>
+
+      <details className="glass pad fold">
+        <summary>اختر نوع المحتوى{open && <span className="chip">{CATS.find((x) => x.id === open)!.name}</span>}</summary>
+        <div className="seg cats" role="group" aria-label="قسم المحتوى">
+          {CATS.map((x) => <button key={x.id} aria-pressed={open === x.id} onClick={() => { setStatus(""); setOpen(x.id); setState((s) => s && { ...s, cat: x.id }); }}>{x.name}</button>)}
+        </div>
+      </details>
+
+      {open && (
+        <StudioView
+          key={`${cat}-${round}-${logoData.length}`}
+          brand={brand}
+          updateItem={saveDesign}
+          item={{ id: space, title: c.title, body: c.body, design }}
+          kit={{
+            choices: TEMPLATES.filter((t) => t.cat === cat),
+            build: (family, size, mode) => buildRowad(family, c, who, size, mode, marks, logos),
+            fillSlot: async (file, slot) => (slot === "pop" ? person(file) : saveImage(file)),
+            title: TITLES[cat],
+            hint: "اختر قالباً. المعاينة تتحدث مع كل ما تكتبه في الحقول.",
+            sidebar: form,
+            source,
+            logos,
+          }}
+        />
+      )}
+    </main>
+  );
+}
+
+function LogoPreview({ src }: { src: string }) {
+  const [data, setData] = useState("");
+  useEffect(() => { mediaData(src).then((d) => setData(d ?? ""), () => setData("")); }, [src]);
+  return data ? <img src={data} alt="" /> : null;
+}

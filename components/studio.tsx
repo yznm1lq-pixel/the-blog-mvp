@@ -14,7 +14,10 @@ const MODES: [Mode, string][] = [["light", "فاتح"], ["dark", "داكن"], ["
 type Drag = { id: string; mode: "move" | "resize"; px: number; py: number; start: El; scale: number };
 
 export type Choice = { id: string; name: string; note: string; mode: Mode };
-type Kit = { choices: Choice[]; build: (family: string, size: Design["size"], mode?: Mode) => Design; title: string; hint: React.ReactNode; fillSlot?: (file: File, slot: "fill" | "pop") => Promise<string> };
+type Kit = { choices: Choice[]; build: (family: string, size: Design["size"], mode?: Mode) => Design; title: string; hint: React.ReactNode; fillSlot?: (file: File, slot: "fill" | "pop") => Promise<string>;
+  /** حقول المحتوى داخل لوحة الشريحة، وبصمة ما يُبنى منه التصميم، والشعارات المتاحة */
+  sidebar?: React.ReactNode; source?: string; logos?: { name: string; src: string; ratio: number }[];
+};
 type ViewProps = { item: Pick<Item, "id" | "title" | "body" | "design">; brand: Brand; updateItem: (id: string, p: { design: Design }) => void; kit: Kit };
 
 /** محرر النشرة داخل المنصة */
@@ -80,7 +83,7 @@ export function StudioView({ item, brand, updateItem, kit }: ViewProps) {
     future.current = [];
     setHistoryLen(past.current.length);
   };
-  const change = (fn: (d: Design) => Design, record = true) => { if (record) checkpoint(); setDesign(fn); };
+  const change = (fn: (d: Design) => Design, record = true) => { if (record) checkpoint(); setDesign((d) => ({ ...fn(d), manual: true })); };
   const patchSlide = (fn: (s: Slide) => Slide, record = true) => change((d) => ({ ...d, slides: d.slides.map((s, k) => (k === i ? fn(s) : s)) }), record);
   const patchEl = (id: string, p: Partial<El>, record = true) => patchSlide((s) => ({ ...s, els: s.els.map((e) => (e.id === id ? { ...e, ...p } : e)) }), record);
   const undo = () => { const d = past.current.pop(); if (d) { future.current.push(current.current); setDesign(d); setHistoryLen(past.current.length); } };
@@ -106,6 +109,17 @@ export function StudioView({ item, brand, updateItem, kit }: ViewProps) {
     patchSlide((s) => ({ ...s, els: [...s.els, base] }));
     setSel(id);
   }
+  const isLogo = (e: El) => e.type === "image" && !!e.contain;
+  /** يضع الشعار في الزاوية العلوية المقابلة للشعار الموجود، وعلى مستواه */
+  function addLogo(src: string, ratio: number) {
+    const other = slide.els.find(isLogo);
+    const lh = other?.h ?? 100, lw = Math.round(Math.min(lh * ratio, 340));
+    const left = !other || other.x + other.w / 2 >= w / 2;
+    add({ type: "image", src, contain: true, fill: "fg", w: lw, h: lh, x: left ? 60 : w - 60 - lw, y: other?.y ?? 50 });
+  }
+  const corner = (side: "right" | "left", top: boolean) => el && patchEl(el.id, { x: side === "right" ? w - 60 - el.w : 60, y: top ? 50 : h - 110 - el.h });
+  /** يكبّر الشعار حول مركزه */
+  const resizeLogo = (nh: number, record = true) => el && patchEl(el.id, { h: nh, w: Math.round((el.w * nh) / el.h), x: Math.round(el.x + (el.w - (el.w * nh) / el.h) / 2), y: Math.round(el.y + (el.h - nh) / 2) }, record);
   const remove = () => { if (el) { patchSlide((s) => ({ ...s, els: s.els.filter((e) => e.id !== el.id) })); setSel(""); } };
   const duplicate = () => { if (el) add({ ...el, x: el.x + 30, y: el.y + 30 }); };
   const layer = (dir: "front" | "back" | "up" | "down") => {
@@ -194,8 +208,18 @@ export function StudioView({ item, brand, updateItem, kit }: ViewProps) {
   const copy = (s: Slide): Slide => ({ ...s, id: eid(), els: s.els.map((e) => ({ ...e, id: eid() })) });
   const shift = (by: number) => slidesOp((s) => { const [x] = s.splice(i, 1); s.splice(i + by, 0, x); return s; }, i + by);
 
+  const built = (family: string, size: Design["size"], mode?: Mode): Design => ({ ...kit.build(family, size, mode), manual: false, source: kit.source });
+  // تصميم لم يُعدَّل يدوياً يتبع المحتوى أولاً بأول
+  useEffect(() => {
+    if (!kit.source || !item.design || design.manual !== false || design.source === kit.source) return;
+    setDesign(built(design.family, design.size, design.mode));
+    setSel("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kit.source, design]);
+
   function regenerate(family: string, mode?: Mode, size = design.size) {
-    change(() => kit.build(family, size, mode));
+    checkpoint();
+    setDesign(built(family, size, mode));
     setIndex(0); setSel(""); setGallery(false);
   }
 
@@ -257,6 +281,7 @@ export function StudioView({ item, brand, updateItem, kit }: ViewProps) {
 
   if (gallery)
     return (
+      <div className={kit.sidebar ? "studio" : "stack"}>
       <section className="glass pad stack">
         <div className="row between">
           <div>
@@ -281,6 +306,8 @@ export function StudioView({ item, brand, updateItem, kit }: ViewProps) {
           })}
         </div>
       </section>
+      {kit.sidebar && <aside className="glass pad stack panel"><h2>محتوى الشريحة</h2>{kit.sidebar}</aside>}
+      </div>
     );
 
   return (
@@ -292,7 +319,13 @@ export function StudioView({ item, brand, updateItem, kit }: ViewProps) {
         <button className="btn small" onClick={() => add({ type: "rect", radius: 24 })}>+ مستطيل</button>
         <button className="btn small" onClick={() => add({ type: "ellipse", w: 300 })}>+ دائرة</button>
         <button className="btn small" onClick={() => add({ type: "tri", w: 320, h: 360 })}>+ مثلث</button>
-        <button className="btn small" onClick={() => add({ type: "image", src: "logo", contain: true, w: 300, h: 100, x: 390, fill: "fg" })}>+ الشعار</button>
+        <button className="btn small" onClick={() => addLogo("logo", 2.2)}>+ شعار الجهة</button>
+        {!!kit.logos?.length && (
+          <select aria-label="أضف شعاراً محفوظاً" style={{ width: "auto" }} value="" onChange={(e) => { const l = kit.logos!.find((x) => x.src === e.target.value); if (l) addLogo(l.src, l.ratio); }}>
+            <option value="">+ شعار محفوظ</option>
+            {kit.logos.map((l) => <option key={l.src} value={l.src}>{l.name}</option>)}
+          </select>
+        )}
         <span className="sep" />
         <button className="btn small" disabled={!past.current.length} onClick={undo}>تراجع</button>
         <button className="btn small" disabled={!future.current.length} onClick={redo}>إعادة</button>
@@ -358,6 +391,7 @@ export function StudioView({ item, brand, updateItem, kit }: ViewProps) {
         <aside className="glass pad stack panel">
           {el ? (
             <>
+              {kit.sidebar && <button className="btn small" style={{ justifySelf: "start" }} onClick={() => setSel("")}>رجوع للمحتوى</button>}
               <h2>{el.type === "text" ? "النص" : el.type === "image" ? "الصورة" : "الشكل"}</h2>
               {el.type === "text" && (
                 <>
@@ -375,6 +409,16 @@ export function StudioView({ item, brand, updateItem, kit }: ViewProps) {
                 <label className="btn">{el.src ? "بدّل الصورة" : "ارفع صورة"}<input type="file" hidden accept="image/*" onChange={(e) => { upload(e.target.files?.[0], (id) => patchEl(el.id, { src: id, opacity: 1 })); e.target.value = ""; }} /></label>
               )}
               {el.type === "image" && <label className="row muted"><input type="checkbox" style={{ width: "auto" }} checked={!!el.contain} onChange={(e) => patchEl(el.id, { contain: e.target.checked })} />إظهار الصورة كاملة بدون قص</label>}
+              {isLogo(el) && (
+                <div className="stack">
+                  <p className="muted">موازنة الشعار</p>
+                  <div className="row">
+                    {([["أعلى اليمين", "right", true], ["أعلى اليسار", "left", true], ["أسفل اليمين", "right", false], ["أسفل اليسار", "left", false]] as const).map(([l, side, top]) => <button key={l} className="btn small" onClick={() => corner(side, top)}>{l}</button>)}
+                  </div>
+                  <label className="field">حجم الشعار<input type="range" min={30} max={320} value={el.h} onPointerDown={checkpoint} onChange={(e) => resizeLogo(Number(e.target.value), false)} /></label>
+                  {slide.els.some((e) => isLogo(e) && e.id !== el.id) && <button className="btn small" onClick={() => resizeLogo(slide.els.find((e) => isLogo(e) && e.id !== el.id)!.h)}>بارتفاع الشعار الآخر</button>}
+                </div>
+              )}
               <div><p className="muted">اللون</p>{swatches(el.fill, (v) => patchEl(el.id, { fill: v }))}</div>
               {(el.type === "rect" || el.type === "image") && range("استدارة الزوايا", "radius", 0, 540, 2, 0)}
               {range("الشفافية", "opacity", 0.05, 1, 0.05, 1)}
@@ -393,6 +437,23 @@ export function StudioView({ item, brand, updateItem, kit }: ViewProps) {
                 <button className="btn small danger" onClick={remove}>احذف</button>
               </div>
             </>
+          ) : kit.sidebar ? (
+            <>
+              <h2>محتوى الشريحة</h2>
+              {design.manual !== false && <p className="muted">عدّلت الشرائح يدوياً، فلن تتبع الحقول حتى تضغط «حدّث من المحتوى».</p>}
+              {kit.sidebar}
+              <details>
+                <summary>خلفية الشريحة</summary>
+                <div className="stack">
+                  {swatches(slide.bg, (v) => patchSlide((s) => ({ ...s, bg: v, bgImage: undefined })))}
+              <div className="row">
+                <label className="btn small">صورة خلفية<input type="file" hidden accept="image/*" onChange={(e) => { upload(e.target.files?.[0], (id) => patchSlide((s) => ({ ...s, bgImage: id }))); e.target.value = ""; }} /></label>
+                {slide.bgImage && <button className="btn small" onClick={() => patchSlide((s) => ({ ...s, bgImage: undefined }))}>أزل الصورة</button>}
+                <button className="btn small" onClick={() => change((d) => ({ ...d, slides: d.slides.map((s) => ({ ...s, bg: slide.bg, bgImage: slide.bgImage })) }))}>طبّقها على الكل</button>
+              </div>
+                </div>
+              </details>
+            </>
           ) : (
             <>
               <h2>خلفية الشريحة</h2>
@@ -402,7 +463,6 @@ export function StudioView({ item, brand, updateItem, kit }: ViewProps) {
                 {slide.bgImage && <button className="btn small" onClick={() => patchSlide((s) => ({ ...s, bgImage: undefined }))}>أزل الصورة</button>}
                 <button className="btn small" onClick={() => change((d) => ({ ...d, slides: d.slides.map((s) => ({ ...s, bg: slide.bg, bgImage: slide.bgImage })) }))}>طبّقها على الكل</button>
               </div>
-              
               <h2>محتوى الشريحة</h2>
               <ul className="layers">
                 {slide.els.filter((e) => e.type === "text" || e.type === "image").map((e) => (

@@ -4,7 +4,9 @@ import { SIZES } from "./design.ts";
 import { applyMarks, NO_MARKS, type Marks, type SavedLogo } from "./logos.ts";
 import type { Roles } from "./types";
 
-export type Identity = { name: string; handle: string; hashtag: string; font: string; logo: string; logoLight: string };
+export type Identity = {
+  /** ألوان الصفحات غير رواد. غيابها يعني ألوان رواد الثابتة */
+  colors?: { primary: string; secondary: string }; name: string; handle: string; hashtag: string; font: string; logo: string; logoLight: string };
 export type Kind = "image" | "slides";
 export type Content = { kind: Kind; tag: string; title: string; body: string; closing: string; presenter: string; bio: string; event: string; date: string; time: string; place: string; photo: string; cover: string; host: string; hostBio: string; hostPhoto: string; program: string; programLogo: string; stations: string };
 
@@ -670,6 +672,24 @@ export const TEMPLATES: { id: string; cat: Cat; name: string; note: string; mode
   { id: "archive", cat: "knowledge", name: "أرشيف", note: "ورق محبّب وقصاصات جرائد وخط يد", mode: "light", make: archive },
 ];
 
+/** يبدّل خامات وألوان رواد بأدوار الهوية في الصفحات الأخرى */
+function rebrand(slides: Slide[]): Slide[] {
+  const ROLE: Record<string, string> = { "#087d54": "primary", "#29d290": "secondary", "#e2f8ee": "soft" };
+  const green = (src?: string) => !!src && src.startsWith("/rowad/grad");
+  return slides.map((s) => ({
+    ...s,
+    bg: green(s.bgImage) ? "primary" : s.bg,
+    bgImage: s.bgImage === GLOW || green(s.bgImage) ? undefined : s.bgImage,
+    els: s.els.map((e): El => {
+      const fill = ROLE[e.fill] ?? e.fill;
+      if (e.type === "image" && green(e.src)) return { id: e.id, type: "rect", x: e.x, y: e.y, w: e.w, h: e.h, fill: "primary" };
+      if (e.src === "/rowad/archive/tape.png") return { id: e.id, type: "rect", x: e.x, y: e.y, w: e.w, h: e.h, rot: e.rot, fill: "secondary", opacity: 0.55 };
+      if (e.src === "/rowad/archive/scrap-kraft.png" || e.src === "/rowad/archive/scrap-olive.png") return { ...e, src: "/rowad/archive/scrap-cream.png" };
+      return { ...e, fill };
+    }),
+  }));
+}
+
 export function buildRowad(family: string, c: Content, b: Identity, size: Design["size"] = "portrait", mode: Mode = "light", marks: Marks = NO_MARKS, logos: SavedLogo[] = []): Design {
   const t = TEMPLATES.find((x) => x.id === family) ?? TEMPLATES[0];
   // القوالب مرسومة على 1350، ونضغطها رأسياً للمربع
@@ -678,5 +698,5 @@ export function buildRowad(family: string, c: Content, b: Identity, size: Design
     id: id(), bg: p.bg ?? "bg", ...(p.bgImage ? { bgImage: p.bgImage } : {}),
     els: p.els.map((e) => (k === 1 ? e : { ...e, y: Math.round(e.y * k), h: Math.round(e.h * k), ...(e.size ? { size: Math.round(e.size * k) } : {}) })),
   }));
-  return { family: t.id, mode, size, slides: applyMarks(slides, marks, logos, ["logo", b.logo, b.logoLight], SIZES[size].h) };
+  return { family: t.id, mode, size, slides: applyMarks(b.colors ? rebrand(slides) : slides, marks, logos, ["logo", b.logo, b.logoLight], SIZES[size].h) };
 }

@@ -6,17 +6,20 @@ export type TextLogo = {
   symbol: "none" | "triangle" | "dot" | "ring" | "spark" | "chevron" | "line" | "custom"; side: "right" | "left"; symbolColor: string; symbolSrc: string;
 };
 export type SavedLogo = { id: string; name: string; src: string; ratio: number; text?: TextLogo };
-export type Marks = { hideOrg: boolean; selected: string[]; on: "ends" | "all" };
-export const NO_MARKS: Marks = { hideOrg: false, selected: [], on: "ends" };
+export type Marks = {
+  hideOrg: boolean; selected: string[]; on: "ends" | "all";
+  /** موازنة الشعارات: جهة شعار الجهة وحجمه، وحجم كل شعار محفوظ */
+  orgSide: "" | "right" | "left"; orgScale: number; sizes: Record<string, number>;
+};
+export const NO_MARKS: Marks = { hideOrg: false, selected: [], on: "ends", orgSide: "", orgScale: 1, sizes: {} };
 export const MAX_ON_PAGE = 3;
 
-const KEY = "rowad-logos:v1";
-export const loadLogos = (): SavedLogo[] => {
-  try { const list = JSON.parse(localStorage.getItem(KEY) ?? "[]"); return Array.isArray(list) ? list : []; } catch { return []; }
+export const loadLogos = (key: string): SavedLogo[] => {
+  try { const list = JSON.parse(localStorage.getItem(key) ?? "[]"); return Array.isArray(list) ? list : []; } catch { return []; }
 };
 /** يعيد false إذا لم يسمح المتصفح بالحفظ */
-export const storeLogos = (list: SavedLogo[]) => {
-  try { localStorage.setItem(KEY, JSON.stringify(list)); return true; } catch { return false; }
+export const storeLogos = (key: string, list: SavedLogo[]) => {
+  try { localStorage.setItem(key, JSON.stringify(list)); return true; } catch { return false; }
 };
 export const logoId = () => "l" + Math.random().toString(36).slice(2, 10);
 
@@ -74,34 +77,79 @@ function unmark({ stash, squeezed, ...slide }: Slide): Slide {
   return { ...slide, els: stash ? [...els, ...stash] : els };
 }
 
-/** يخفي شعار الجهة إن طُلب، ويضيف الشعارات المختارة. يصلح لتصميم جديد أو مفتوح عدّله المستخدم */
+/** يكبّر شعار الجهة أو ينقله للجهة الأخرى، دون أن يغطي محتوى */
+function adjust(org: El, marks: Marks, others: El[]): El {
+  const w = Math.round(org.w * marks.orgScale), h = Math.round(org.h * marks.orgScale);
+  const right = org.x + org.w / 2 >= 540;
+  const own = { ...org, w, h, x: Math.round(right ? org.x + org.w - w : org.x), y: Math.round(org.y + (org.h - h) / 2) };
+  if (!marks.orgSide || (marks.orgSide === "right") === right) return own;
+  const flipped = { ...own, x: 1080 - own.x - own.w };
+  return free(flipped, others) ? flipped : own;
+}
+
+/** الشعارات المختارة في الزاوية المقابلة لشعار الجهة، على مستواه وبوزن قريب منه */
+function opposite(chosen: SavedLogo[], sizes: Marks["sizes"], ref: Box, els: El[]): { box: Box }[] | null {
+  const center = ref.x + ref.w / 2, middle = Math.abs(center - 540) < 100;
+  const left = middle || center >= 540;
+  const margin = middle ? 60 : Math.max(40, Math.min(ref.x, 1080 - ref.x - ref.w));
+  const mid = middle ? 98 : ref.y + ref.h / 2;
+  for (const f of [1, 0.82, 0.66, 0.52]) {
+    let edge = left ? margin : 1080 - margin;
+    const out: { box: Box }[] = [];
+    for (const l of chosen) {
+      let h = Math.min(ref.h, 110) * 0.86 * (sizes[l.id] ?? 1) * f;
+      const w = Math.round(Math.min(h * l.ratio, ref.w * 1.4 * (sizes[l.id] ?? 1) * f));
+      h = Math.round(w / l.ratio < h ? w / l.ratio : h);
+      const box = { x: Math.round(left ? edge : edge - w), y: Math.max(20, Math.round(mid - h / 2)), w, h };
+      if (box.x < 30 || box.x + w > 1050 || !free(box, els)) break;
+      out.push({ box });
+      edge += (left ? 1 : -1) * (w + GAP);
+    }
+    if (out.length === chosen.length) return out;
+  }
+  return null;
+}
+
+/** يخفي شعار الجهة أو يوازنه، ويضيف الشعارات المختارة. يصلح لتصميم جديد أو مفتوح عدّله المستخدم */
 export function applyMarks(slides: Slide[], marks: Marks, logos: SavedLogo[], orgSrcs: string[], height: number): Slide[] {
+  marks = { ...NO_MARKS, ...marks };
   const chosen = marks.selected.map((id) => logos.find((l) => l.id === id)).filter((l): l is SavedLogo => !!l).slice(0, MAX_ON_PAGE);
   const isOrg = (e: El) => e.type === "image" && !!e.src && orgSrcs.includes(e.src);
   return slides.map(unmark).map((slide, i) => {
-    const org = slide.els.find(isOrg);
-    const base: Slide = marks.hideOrg && org ? { ...slide, els: slide.els.filter((e) => !isOrg(e)), stash: slide.els.filter(isOrg) } : slide;
-    if (!chosen.length || (marks.on === "ends" && i !== 0 && i !== slides.length - 1)) return base;
-    const ratios = chosen.map((l) => l.ratio);
-    let squeezed: number | undefined, els = base.els, at = spot(ratios, els, height, org);
-    if (!at) {
-      // الصفحة ممتلئة: نضغط محتواها قليلاً ونفرد للشعارات شريطاً أسفلها
-      squeezed = (height - 120) / height;
-      els = els.map((e) => scale(e, squeezed!));
-      at = spot(ratios, els, height, org);
+    let org = slide.els.find(isOrg), base: Slide = slide;
+    if (org && marks.hideOrg) base = { ...slide, els: slide.els.filter((e) => !isOrg(e)), stash: slide.els.filter(isOrg) };
+    else if (org && (marks.orgSide || marks.orgScale !== 1)) {
+      const moved = { ...adjust(org, marks, slide.els.filter((e) => !isOrg(e))), mark: true };
+      base = { ...slide, els: slide.els.map((e) => (e === org ? moved : e)), stash: [org] };
+      org = moved;
     }
-    if (!at) return base;
+    if (!chosen.length || (marks.on === "ends" && i !== 0 && i !== slides.length - 1)) return base;
+
+    const ref = org ?? { x: marks.orgSide === "left" ? 60 : 840, y: 50, w: 180, h: 100 };
+    let els = base.els, squeezed: number | undefined;
+    let places = opposite(chosen, marks.sizes, ref, els)?.map((p) => p.box);
+    if (!places) {
+      const ratios = chosen.map((l) => l.ratio);
+      let at = spot(ratios, els, height, org);
+      if (!at) {
+        // الصفحة ممتلئة: نضغط محتواها قليلاً ونفرد للشعارات شريطاً أسفلها
+        squeezed = (height - 120) / height;
+        els = els.map((e) => scale(e, squeezed!));
+        at = spot(ratios, els, height, org);
+      }
+      if (!at) return base;
+      let right = at.x + at.widths.reduce((a, b) => a + b, 0) + GAP * (chosen.length - 1);
+      const { y, h, widths } = at;
+      places = widths.map((w) => { right -= w; const box = { x: right, y, w, h }; right -= GAP; return box; });
+    }
+
     const added: El[] = [];
-    let right = at.x + at.widths.reduce((a, b) => a + b, 0) + GAP * (chosen.length - 1);
-    const total = right - at.x;
+    const x0 = Math.min(...places.map((p) => p.x)), x1 = Math.max(...places.map((p) => p.x + p.w));
+    const y0 = Math.min(...places.map((p) => p.y)), y1 = Math.max(...places.map((p) => p.y + p.h));
     // على الخلفية الداكنة نضع الشعارات على لوحة بيضاء حتى تبقى مقروءة
-    if (dark({ x: at.x, y: at.y, w: total, h: at.h }, { ...base, els }))
-      added.push({ id: elId(), type: "rect", mark: true, x: at.x - 12, y: at.y - 10, w: total + 24, h: at.h + 20, fill: "#ffffff", radius: 20 });
-    chosen.forEach((l, k) => {
-      right -= at.widths[k];
-      added.push({ id: elId(), type: "image", mark: true, src: l.src, x: right, y: at.y, w: at.widths[k], h: at.h, fill: "fg", contain: true });
-      right -= GAP;
-    });
+    if (dark({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, { ...base, els }))
+      added.push({ id: elId(), type: "rect", mark: true, x: x0 - 12, y: y0 - 10, w: x1 - x0 + 24, h: y1 - y0 + 20, fill: "#ffffff", radius: 20 });
+    chosen.forEach((l, k) => added.push({ id: elId(), type: "image", mark: true, src: l.src, ...places![k], fill: "fg", contain: true }));
     return { ...base, els: [...els, ...added], ...(squeezed ? { squeezed } : {}) };
   });
 }

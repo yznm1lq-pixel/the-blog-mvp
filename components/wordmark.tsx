@@ -5,17 +5,14 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { trim } from "@/lib/cutout";
 import { loadFonts, FONTS } from "@/lib/fonts";
-import { loadLogos, logoId, storeLogos, type SavedLogo, type TextLogo } from "@/lib/logos";
+import { loadLogos, logoId, MAX_ON_PAGE, storeLogos, type SavedLogo, type TextLogo } from "@/lib/logos";
 import { loadImage, mediaData, put, saveImage } from "@/lib/media";
-import { ROLES } from "@/lib/rowad";
-import { loadState, STATE_KEY } from "@/lib/rowad-state";
-import { MAX_ON_PAGE } from "@/lib/logos";
+import { loadState } from "@/lib/rowad-state";
+import { rolesOf, SPACES, spaceKeys, type SpaceId } from "@/lib/spaces";
+import { ensureFont } from "@/lib/studio-cloud";
+import type { Session } from "@/components/gate";
 
-const KEY = "rowad-wordmark:v2", FONT_ID = "rowad-font";
-const COLORS = [ROLES.primary, ROLES.secondary, ROLES.ink, "#ffffff"];
 type Settings = TextLogo;
-// الشعار نص فقط، والرمز إضافة اختيارية
-const START: Settings = { name: "رحلة ريادي", sub: "", font: "Changa", fontName: "", color: ROLES.primary, subColor: ROLES.ink, subScale: 0.34, symbol: "none", side: "right", symbolColor: ROLES.secondary, symbolSrc: "" };
 const SYMBOLS: [Settings["symbol"], string][] = [["none", "بدون رمز"], ["triangle", "مثلث"], ["dot", "دائرة"], ["ring", "حلقة"], ["spark", "نجمة رباعية"], ["chevron", "سهم"], ["line", "خط تحت الاسم"], ["custom", "رمز أرفعه"]];
 const UPLOADED = "UploadedFont";
 
@@ -86,7 +83,12 @@ const toBlob = (cv: HTMLCanvasElement) => new Promise<Blob>((res, rej) => cv.toB
 /** اسم ملف آمن من اسم البرنامج */
 const fileName = (name: string) => `${name.replace(/[^\p{L}\p{N} ._-]/gu, "").trim() || "logo"}.png`;
 
-export default function Wordmark() {
+export function Wordmark({ space, session }: { space: SpaceId; session: Session }) {
+  const keys = spaceKeys(space);
+  const roles = rolesOf(loadState(space).identity);
+  const COLORS = [roles.primary, roles.secondary, roles.ink, "#ffffff"];
+  // الشعار نص فقط، والرمز إضافة اختيارية
+  const START: Settings = { name: SPACES[space].program, sub: "", font: "Changa", fontName: "", color: roles.primary, subColor: roles.ink, subScale: 0.34, symbol: "none", side: "right", symbolColor: roles.secondary, symbolSrc: "" };
   const [s, setS] = useState<Settings | null>(null);
   const [dark, setDark] = useState(false);
   const [status, setStatus] = useState("");
@@ -99,17 +101,14 @@ export default function Wordmark() {
   useEffect(() => {
     (async () => {
       let saved = START;
-      const list = loadLogos();
+      const list = loadLogos(keys.logos);
       const target = list.find((l) => l.id === new URLSearchParams(location.search).get("edit") && l.text);
-      try {
-        const old = JSON.parse(localStorage.getItem("rowad-wordmark:v1") ?? "{}");
-        delete old.mark;
-        saved = { ...START, ...old, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
-      } catch {}
+      try { saved = { ...START, ...JSON.parse(localStorage.getItem(keys.wordmark) ?? "{}") }; } catch {}
       if (target?.text) { saved = { ...START, ...target.text }; setEditing(target.id); }
       setLogos(list);
       if (saved.fontName) {
-        const data = await mediaData(FONT_ID).catch(() => undefined);
+        await ensureFont(space).catch(() => {});
+        const data = await mediaData(keys.font).catch(() => undefined);
         if (data) await register(data).catch(() => {});
         else saved = { ...saved, font: START.font, fontName: "" };
       }
@@ -127,7 +126,7 @@ export default function Wordmark() {
 
   useEffect(() => {
     if (!s) return;
-    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {}
+    try { localStorage.setItem(keys.wordmark, JSON.stringify(s)); } catch {}
     let live = true;
     (s.font === UPLOADED ? Promise.resolve() : loadFonts(s.font)).finally(() => {
       const cv = preview.current;
@@ -151,7 +150,7 @@ export default function Wordmark() {
     try {
       const data = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.onerror = () => rej(r.error); r.readAsDataURL(file); });
       await register(data);
-      await put(FONT_ID, data);
+      await put(keys.font, data);
       set({ font: UPLOADED, fontName: file.name });
       setFontRound((n) => n + 1);
       setStatus("الخط جاهز. إن لم يتغير الشكل فالخط لا يدعم العربية.");
@@ -176,10 +175,10 @@ export default function Wordmark() {
   async function useInDesigns() {
     try {
       const programLogo = await saveImage(await toBlob(draw(s!, mark)));
-      const saved = loadState();
+      const saved = loadState(space);
       saved.contents.session = { ...saved.contents.session, program: s!.name, programLogo };
-      localStorage.setItem(STATE_KEY, JSON.stringify(saved));
-      setStatus("أضفناه لقالب «رحلة ريادي».");
+      localStorage.setItem(keys.state, JSON.stringify(saved));
+      setStatus("أضفناه لقالب محطات الضيف.");
     } catch {
       setStatus("تعذّرت الإضافة. اكتب الاسم وجرّب مرة ثانية.");
     }
@@ -191,17 +190,17 @@ export default function Wordmark() {
       const out = draw(s!, mark);
       const src = await saveImage(await toBlob(out));
       const entry: SavedLogo = { id: id || logoId(), name: s!.name, src, ratio: out.width / out.height, text: s! };
-      const current = loadLogos();
+      const current = loadLogos(keys.logos);
       const next = current.some((l) => l.id === entry.id) ? current.map((l) => (l.id === entry.id ? entry : l)) : [...current, entry];
-      if (!storeLogos(next)) return setStatus("تعذّر الحفظ في هذا المتصفح.");
+      if (!storeLogos(keys.logos, next)) return setStatus("تعذّر الحفظ في هذا المتصفح.");
       setLogos(next);
       setEditing(entry.id);
       // الشعار الجديد يظهر في القوالب مباشرة ما دام هناك متسع
       let shown = !!id;
       if (!id) {
-        const state = loadState(), selected = state.marks.selected.filter((x) => next.some((l) => l.id === x));
+        const state = loadState(space), selected = state.marks.selected.filter((x) => next.some((l) => l.id === x));
         if (selected.length < MAX_ON_PAGE) {
-          localStorage.setItem(STATE_KEY, JSON.stringify({ ...state, marks: { ...state.marks, selected: [...selected, entry.id] } }));
+          localStorage.setItem(keys.state, JSON.stringify({ ...state, marks: { ...state.marks, selected: [...selected, entry.id] } }));
           shown = true;
         }
       }
@@ -227,10 +226,13 @@ export default function Wordmark() {
   );
 
   return (
-    <main className="rowad" style={{ "--p": ROLES.primary, "--ink": ROLES.ink, "--a": ROLES.secondary, "--soft": ROLES.soft, "--line": ROLES.soft, "--head": '"Changa"', "--body": '"Changa"' } as React.CSSProperties}>
+    <main className="rowad" style={{ "--p": roles.primary, "--ink": roles.ink, "--a": roles.secondary, "--soft": roles.soft, "--line": roles.soft, "--head": '"Changa"', "--body": '"Changa"' } as React.CSSProperties}>
       <header className="row between">
         <a className="sitename" href="/"><span className="drop" />المدونة</a>
-        <Link className="btn small" href="/rowad">مصمم الشرائح</Link>
+        <div className="row">
+          <span className="muted" role="status">{session.saved}</span>
+          <Link className="btn small" href={`/${space}`}>مصمم الشرائح</Link>
+        </div>
       </header>
       <section className="glass pad stack">
         <h1>شعار نصي بلا خلفية</h1>
@@ -256,7 +258,7 @@ export default function Wordmark() {
           <button className="btn primary" onClick={download}>نزّل PNG بلا خلفية</button>
           {current && <button className="btn" onClick={() => save(current.id)}>حدّث «{current.name}»</button>}
           <button className="btn" onClick={() => save("")}>{current ? "احفظه شعاراً جديداً" : "احفظ في الشعارات"}</button>
-          <button className="btn" onClick={useInDesigns}>استخدمه في «رحلة ريادي»</button>
+          <button className="btn" onClick={useInDesigns}>استخدمه في محطات الضيف</button>
           <span className="muted" role="status">{status}</span>
         </div>
       </section>

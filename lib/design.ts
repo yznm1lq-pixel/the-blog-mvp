@@ -41,7 +41,11 @@ export type Slide = {
   /** ما تغيّر عند توزيع الشعارات، ليمكن التراجع عنه: شعار الجهة المخفي، ومقدار ضغط المحتوى */
   stash?: El[]; squeezed?: number;
 };
-export type Design = { family: string; mode: Mode; size: "portrait" | "square"; slides: Slide[] };
+export type Design = {
+  family: string; mode: Mode; size: "portrait" | "square"; slides: Slide[];
+  /** manual=false: لم يُعدَّل يدوياً، فيتبع المحتوى. source بصمة ما بُني منه */
+  manual?: boolean; source?: string;
+};
 
 export const SIZES = {
   portrait: { label: "عمودي 4:5", w: 1080, h: 1350 },
