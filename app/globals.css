@@ -1,3 +1,5 @@
+@font-face { font-family: "Najwa"; src: url("./fonts/Najwa_Arabic_Regular.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Mawj"; src: url("./fonts/Mawj_Regular.otf") format("opentype"); font-display: swap; }
 :root {
   /* هوية «الدفتر»: ورق وحبر، وفواصل ملوّنة */
   --bg: #f3f1ea;
@@ -16,10 +18,9 @@
   --lime: #d3e85c;
   --a: var(--lime);
   --a2: var(--tangerine);
-  --head: "Markazi Text", var(--body);
-  /* خط الشعار: «موج» متى توفر ملفه */
+  --head: "Najwa", "IBM Plex Sans Arabic", sans-serif;
   --logo: "Mawj", var(--head);
-  --body: "IBM Plex Sans Arabic", sans-serif;
+  --body: "Najwa", "IBM Plex Sans Arabic", sans-serif;
   color-scheme: light;
 }
 :root[data-theme="dark"] {
@@ -553,3 +554,42 @@ input[type="checkbox"] { width: auto; }
   /* على الجوال نقاط بدل النصوص */
   .cal-tag { width: 100%; height: 5px; padding: 0; font-size: 0; }
 }
+
+body { font-size: 17px; }
+.sitename, .mn-mark { font-weight: 400; font-size: 34px; }
+.appnav { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 6px; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+.appnav a { flex: none; padding: 6px 16px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
+.appnav a[aria-current="page"] { background: var(--ink); color: var(--bg); }
+.board { display: grid; grid-template-columns: repeat(6, minmax(170px, 1fr)); gap: 10px; overflow-x: auto; padding-bottom: 8px; }
+.board > div { display: grid; gap: 8px; align-content: start; }
+.board h3 { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--c); color: var(--on); font-size: 18px; display: flex; justify-content: space-between; }
+.note { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow-wrap: anywhere; }
+.writer { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 16px; align-items: start; }
+.writer aside { display: grid; gap: 8px; }
+.writer aside button { text-align: start; }
+.writer aside button[aria-current="true"] { border-width: 3px; }
+.writer textarea { font-size: 20px; line-height: 2; }
+.writer input.title { font-size: 28px; }
+.bars { display: grid; gap: 10px; }
+.bars p { display: grid; grid-template-columns: 150px minmax(0, 1fr) 30px; gap: 10px; align-items: center; margin: 0; }
+.bars p i { max-width: none; height: 20px; border-radius: 8px; background: var(--c); box-shadow: none; }
+.figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.figures div { position: relative; display: grid; padding: 16px 20px; border-radius: 18px; background: var(--c); color: var(--on); }
+.figures b { font-size: 44px; line-height: 1.2; }
+.people { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin-top: 12px; }
+.person { position: relative; display: grid; justify-items: center; text-align: center; gap: 6px; padding: 18px 14px; border-radius: 18px; background: var(--c); color: var(--on); }
+.figures div::before, .person::before { content: ""; position: absolute; bottom: 100%; inset-inline-start: 18px; width: 64px; height: 12px; background: var(--c); border-radius: 10px 10px 0 0; }
+.face { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: var(--surface); color: var(--ink); font-size: 30px; }
+.items li[data-stage="writing"] { border-inline-start-color: var(--violet); }
+.items li[data-stage="ready"] { border-inline-start-color: var(--pink); }
+.items li[data-stage="review"] { border-inline-start-color: var(--cobalt); }
+.cal-tag[data-stage="writing"] { background: var(--violet); }
+.cal-tag[data-stage="ready"] { background: var(--pink); }
+@media (max-width: 800px) {
+  .board { grid-template-columns: repeat(6, 74%); }
+  .writer { grid-template-columns: minmax(0, 1fr); }
+  .figures { grid-template-columns: minmax(0, 1fr); }
+  .bars p { grid-template-columns: 100px minmax(0, 1fr) 24px; }
+}
+.group .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 800px) { .group .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

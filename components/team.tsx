@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 
 type Person = { user_id: string; email: string; name: string; role: "manager" | "member"; pending: boolean };
 
-export function Team({ space, manager, names }: { space: SpaceId; manager: boolean; names: string[] }) {
+export function Team({ space, manager }: { space: SpaceId; manager: boolean }) {
   const [people, setPeople] = useState<Person[]>([]);
   const [link, setLink] = useState("");
   const [msg, setMsg] = useState("");
@@ -23,6 +23,7 @@ export function Team({ space, manager, names }: { space: SpaceId; manager: boole
   async function run(job: PromiseLike<{ error: { message: string } | null }>, done: string) {
     setMsg("");
     const { error } = await job;
+    if (error?.message.includes("team full")) return setMsg("الفريق مكتمل: الحد خمسة أشخاص.");
     if (error) return setMsg(error.message.includes("last manager") ? "لازم يبقى للصفحة مدير واحد على الأقل." : "ما تم التنفيذ. جرّب مرة ثانية.");
     setMsg(done);
     await load();
@@ -33,15 +34,15 @@ export function Team({ space, manager, names }: { space: SpaceId; manager: boole
   if (!manager) {
     return (
       <>
-        <p className="muted">أنت عضو. إضافة الأعضاء وإدارتهم عند مدير الحساب.</p>
-        <ul className="items">{names.map((n, i) => <li key={i}><strong>{n}</strong></li>)}</ul>
+        <p className="muted">إضافة الأعضاء وإدارتهم عند مدير الحساب.</p>
       </>
     );
   }
   const waiting = people.filter((p) => p.pending), members = people.filter((p) => !p.pending);
   return (
     <>
-      <h2>ادعُ فريقك</h2>
+      <h2>ادعُ فريقك ({members.length} من 5)</h2>
+      {members.length >= 5 && <p className="notice">الفريق مكتمل. أزل عضواً عشان تضيف غيره.</p>}
       <ol className="steps">
         <li>انسخ الرابط وأرسله للعضو.</li>
         <li>يفتحه وينشئ حسابه ويكتب اسمه.</li>

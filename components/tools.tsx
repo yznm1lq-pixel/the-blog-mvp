@@ -8,7 +8,7 @@ import { CATS } from "@/lib/rowad";
 import type { SpaceId } from "@/lib/spaces";
 import { supabase } from "@/lib/supabase";
 
-export const STAGES = { idea: "فكرة", design: "قيد التصميم", review: "بانتظار الاعتماد", ready: "معتمد", published: "منشور" } as const;
+export const STAGES = { idea: "فكرة", writing: "كتابة", design: "قيد التصميم", review: "بانتظار الاعتماد", ready: "معتمد", published: "منشور" } as const;
 const day = (s: string) => new Date(s).toLocaleDateString("ar-SA-u-nu-latn-ca-gregory", { weekday: "long", day: "numeric", month: "long" });
 
 const WEEK = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
@@ -39,10 +39,12 @@ export function Calendar({ plan, change, team, manager, occasions, today }: { pl
         <select aria-label={`حالة ${p.title}`} value={p.status} onChange={(e) => patch(p.id, { status: e.target.value as Planned["status"] })}>
           {Object.entries(STAGES).map(([v, l]) => <option key={v} value={v} disabled={v === "ready" && !manager}>{l}</option>)}
         </select>
+        {team.length > 1 && (
         <select aria-label={`المسؤول عن ${p.title}`} value={p.assignee ?? ""} onChange={(e) => patch(p.id, { assignee: e.target.value })}>
           <option value="">بدون مسؤول</option>
           {[...new Set([...team, ...(p.assignee ? [p.assignee] : [])])].map((n) => <option key={n}>{n}</option>)}
         </select>
+        )}
         <button className="btn small" onClick={() => change(plan.filter((x) => x.id !== p.id))}>احذف</button>
       </span>
     </li>

@@ -6,6 +6,8 @@ import { RequestTemplate } from "@/components/requests";
 import { useCallback, useEffect, useState } from "react";
 import { Support } from "@/components/support";
 import { Team } from "@/components/team";
+import { MyDesk, Numbers, Track, Writer } from "@/components/hub";
+import { MyFile, People, Settings } from "@/components/profile-card";
 import { Archive, Calendar, Caption, Feedback, Ideas, Occasions, STAGES } from "@/components/tools";
 import { upcoming } from "@/lib/occasions";
 import { caption } from "@/lib/caption";
@@ -23,9 +25,10 @@ import { defaultBrand } from "@/lib/seed";
 const TITLES: Record<Cat, string> = { workshop: "قوالب الورش", session: "قوالب الجلسات", knowledge: "قوالب المحتوى المعرفي" };
 
 const GROUPS = [
-  { title: "خطّط للمحتوى", ids: ["ideas", "calendar", "occasions"] },
-  { title: "جهتك", ids: ["identity", "logos", "team", "archive"] },
+  { title: "من الفكرة للنشر", ids: ["ideas", "write", "design", "track", "calendar", "numbers"] },
+  { title: "جهتك", ids: ["me", "team", "identity", "logos", "archive", "occasions"] },
 ];
+const NAV = [["", "مكتبي"], ["ideas", "الأفكار"], ["write", "المحبرة"], ["design", "المصمم"], ["track", "المسار"], ["calendar", "التقويم"], ["numbers", "الأرقام"], ["team", "الفريق"], ["me", "ملفي"], ["settings", "الإعدادات"]];
 
 /** بصمة قصيرة لما يُبنى منه التصميم */
 const hash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return h.toString(36); };
@@ -233,6 +236,8 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
 
   const templates = SPACES[space].templates;
   const next = [...plan].filter((x) => x.status !== "published").sort((x, y) => (x.date || "9999").localeCompare(y.date || "9999"))[0];
+  const solo = session.mode === "personal";
+  const drafts = state.drafts ?? [];
   const ideas = state.ideas ?? [];
   const today = new Date().toLocaleDateString("en-CA");
   const own = state.occasions ?? [];
@@ -241,18 +246,42 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
   const addPlan = (title: string, date: string) => setState((s) => s && { ...s, plan: [...(s.plan ?? []), { id: `t${Date.now().toString(36)}${date}`, title, date, status: "idea" }] });
   const tiles = [
     { id: "design", tone: "tangerine", title: templates ? "صمّم منشور" : "قوالبك", text: templates ? "اختر النوع، اكتب، ونزّل." : "اطلب قالبك ونصممه لك." },
-    { id: "calendar", tone: "cobalt", title: "تقويم المحتوى", text: session.manager && review ? `بانتظار اعتمادك: ${review}` : next ? `التالي: ${next.title} (${STAGES[next.status]})` : "رتّب وش بتنشر ومتى." },
+    { id: "calendar", tone: "mint", title: "تقويم المحتوى", text: session.manager && review ? `بانتظار اعتمادك: ${review}` : next ? `التالي: ${next.title} (${STAGES[next.status]})` : "رتّب وش بتنشر ومتى." },
     { id: "ideas", tone: "lime", title: "بنك الأفكار", text: ideas.length ? `أفكار تنتظر: ${ideas.length}` : "ارمِ الفكرة قبل ما تطير." },
-    { id: "occasions", tone: "mint", title: "المناسبات", text: soon ? `الجاية: ${soon.name}` : "مواسم السنة جاهزة لك." },
+    { id: "occasions", tone: "cobalt", title: "المناسبات", text: soon ? `الجاية: ${soon.name}` : "مواسم السنة جاهزة لك." },
     { id: "team", tone: "violet", title: "الفريق", text: session.manager ? "ادعُ أعضاءك وحدد أدوارهم." : "شوف من معك." },
     ...(templates ? [{ id: "archive", tone: "pink", title: "أرشيفي", text: archive.length ? `تصاميمك المحفوظة: ${archive.length}` : "تصاميمك المحفوظة ترجع لها." }] : []),
     { id: "identity", tone: "violet", title: "الهوية", text: "شعارك وخطك واسمك." },
     { id: "logos", tone: "pink", title: "الشعارات المحفوظة", text: logos.length ? `محفوظ: ${logos.length}` : "شعارات الشركاء والبرامج." },
+    { id: "write", tone: "violet", title: "المحبرة", text: drafts.length ? `نصوصك: ${drafts.length}` : "مزاج رايق وصفحة بيضاء لك." },
+    { id: "track", tone: "cobalt", title: "المسار", text: "كل مادة وين وصلت." },
+    { id: "numbers", tone: "pink", title: "الأرقام", text: "وش طلع، ووش تأخر." },
+    { id: "me", tone: "tangerine", title: "ملفي", text: "صورتك ومهامك ونصوصك." },
+    { id: "settings", tone: "lime", title: "الإعدادات", text: solo ? "حساب شخصي" : "حساب فريق" },
     { id: "feedback", tone: "mint", title: "رأيك يهمنا", text: "قيّم التجربة وقل وش ناقصك." },
   ];
+  const setPlan = (next: NonNullable<Saved["plan"]>) => setState((s) => s && { ...s, plan: next });
+  function sendDraft(d: NonNullable<Saved["drafts"]>[number], status: "writing" | "review") {
+    setState((s) => {
+      if (!s) return s;
+      const list = s.plan ?? [];
+      const found = list.some((x) => x.draft === d.id);
+      return { ...s, plan: found ? list.map((x) => (x.draft === d.id ? { ...x, title: d.title, status } : x)) : [...list, { id: `t${Date.now().toString(36)}`, title: d.title, date: "", status, draft: d.id, assignee: session.name }] };
+    });
+  }
+  function designDraft(d: NonNullable<Saved["drafts"]>[number]) {
+    setState((s) => s && { ...s, cat: "knowledge", contents: { ...s.contents, knowledge: { ...s.contents.knowledge, title: d.title, body: d.body } } });
+    setOpen("knowledge");
+    location.hash = "design";
+  }
   const tile = (t: (typeof tiles)[number], extra = "") => (
     <a key={t.id} className={`tile ${extra}`} href={`#${t.id}`} style={{ "--c": `var(--${t.tone})` } as React.CSSProperties}><b>{t.title}</b><span>{t.text}</span></a>
   );
+  /** كل مجموعة ست بطاقات: الإعدادات تأخذ مكان اللي ما ينطبق على الحساب */
+  function fill(ids: string[]) {
+    const list = ids.filter((id) => !(solo && id === "team")).map((id) => tiles.find((t) => t.id === id)).filter((t) => !!t);
+    return list.length < ids.length ? [...list, tiles.find((t) => t.id === "settings")!] : list;
+  }
   const current = tiles.find((t) => t.id === view);
   const panel = (id: string, children: React.ReactNode) => view === id && <section className="glass pad stack">{children}</section>;
 
@@ -266,29 +295,37 @@ export function SpaceStudio({ space, session }: { space: SpaceId; session: Sessi
         </div>
       </header>
 
+      <nav className="appnav" aria-label="أقسام المنصة">
+        {NAV.filter(([id]) => !(solo && id === "team")).map(([id, label]) => <a key={id} href={id ? `#${id}` : "#"} aria-current={view === id ? "page" : undefined}>{label}</a>)}
+      </nav>
+
       {current ? (
         <div className="viewbar" style={{ "--c": `var(--${current.tone})` } as React.CSSProperties}>
-          <a className="btn small" href="#">رجوع</a>
           <h1>{current.title}</h1>
         </div>
       ) : (
         <>
           <Greeting name={who.name} who={`${session.name}، ${session.manager ? "مدير الحساب" : "عضو"}`} />
-          {tile(tiles[0], "hero")}
+          <MyDesk plan={plan} name={session.name} manager={session.manager} today={today} />
           {GROUPS.map((g) => (
             <section key={g.title} className="group">
               <h2>{g.title}</h2>
-              <nav className="tiles" aria-label={g.title}>{g.ids.map((id) => tiles.find((t) => t.id === id)).map((t) => t && tile(t))}</nav>
+              <nav className="tiles" aria-label={g.title}>{fill(g.ids).map((t) => tile(t))}</nav>
             </section>
           ))}
           <a className="feedback-strip" href="#feedback"><b>رأيك يهمنا</b><span>قيّم التجربة وقل وش ناقصك.</span></a>
         </>
       )}
 
-      {panel("calendar", <Calendar plan={plan} occasions={own} today={today} team={session.team} manager={session.manager} change={(next) => setState((s) => s && { ...s, plan: next })} />)}
+      {panel("calendar", <Calendar plan={plan} occasions={own} today={today} team={solo ? [] : session.team} manager={session.manager} change={(next) => setState((s) => s && { ...s, plan: next })} />)}
       {panel("ideas", <Ideas list={ideas} by={session.name} change={(next) => setState((s) => s && { ...s, ideas: next })} plan={(i) => { addPlan(i.text, ""); setState((s) => s && { ...s, ideas: (s.ideas ?? []).filter((x) => x.id !== i.id) }); location.hash = "calendar"; }} />)}
       {panel("occasions", <Occasions today={today} add={addPlan} space={space} own={own} change={(next) => setState((s) => s && { ...s, occasions: next })} />)}
-      {panel("team", <Team space={space} manager={session.manager} names={session.team} />)}
+      {panel("team", <><People space={space} /><Team space={space} manager={session.manager} /></>)}
+      {panel("write", <Writer drafts={drafts} by={session.name} change={(next) => setState((s) => s && { ...s, drafts: next })} send={sendDraft} design={templates ? designDraft : undefined} />)}
+      {panel("track", <Track plan={plan} manager={session.manager} change={setPlan} />)}
+      {panel("numbers", <Numbers plan={plan} archive={archive} today={today} team={solo ? [] : session.team} />)}
+      {panel("me", <MyFile space={space} session={session} plan={plan} drafts={drafts} />)}
+      {panel("settings", <Settings space={space} session={session} />)}
       {panel("archive", <Archive list={archive} open={restore} remove={(id) => setState((s) => s && { ...s, archive: (s.archive ?? []).filter((x) => x.id !== id) })} />)}
       {panel("feedback", <Feedback space={space} />)}
 

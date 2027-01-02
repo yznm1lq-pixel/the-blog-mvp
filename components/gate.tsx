@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { merge } from "@/lib/merge";
 import { setMediaStudio } from "@/lib/media";
 import { define, SPACES, spaceKeys, type SpaceId } from "@/lib/spaces";
 import { claim, forget, isMember, markSync, pull, push, snapshot } from "@/lib/studio-cloud";
@@ -15,7 +16,7 @@ const EXPLAIN: Record<string, string> = {
 };
 const explain = (m: string) => EXPLAIN[m] ?? `تعذّر التنفيذ: ${m}`;
 
-export type Session = { email: string; saved: string; signOut: () => void; manager: boolean; name: string; team: string[] };
+export type Session = { email: string; userId: string; saved: string; signOut: () => void; manager: boolean; name: string; team: string[]; mode: "personal" | "team"; reload: () => void };
 
 /** لا يظهر محتوى الصفحة إلا لعضو مسجّل، بعد جلب بياناته */
 export function Gate({ space, children }: { space: SpaceId; children: (session: Session) => React.ReactNode }) {
@@ -23,7 +24,8 @@ export function Gate({ space, children }: { space: SpaceId; children: (session: 
   const [email, setEmail] = useState("");
   const [saved, setSaved] = useState("محفوظ");
   const [round, setRound] = useState(0);
-  const [me, setMe] = useState<{ manager: boolean; name: string; team: string[] }>({ manager: false, name: "", team: [] });
+  const [me, setMe] = useState<{ userId: string; manager: boolean; name: string; team: string[]; mode: "personal" | "team" }>({ userId: "", manager: false, name: "", team: [], mode: "team" });
+  const [generation, setGeneration] = useState(0);
   const version = useRef(0);
   const last = useRef("");
   const flush = useRef<() => Promise<boolean>>(async () => true);
@@ -37,14 +39,14 @@ export function Gate({ space, children }: { space: SpaceId; children: (session: 
         if (!user) return live && setStep("login");
         setEmail(user.email ?? "");
         if (!(await isMember(space))) return live && setStep("code");
-        const { data: row } = await supabase.from("studio_spaces").select("name").eq("slug", space).maybeSingle();
+        const { data: row } = await supabase.from("studio_spaces").select("name,mode").eq("slug", space).maybeSingle();
         define(space, row?.name ?? "صفحتك");
         setMediaStudio(space);
         const [mine, names] = await Promise.all([
           supabase.from("studio_members").select("role,name").eq("slug", space).eq("user_id", user.id).maybeSingle(),
           supabase.rpc("team_names", { p_slug: space }),
         ]);
-        setMe({ manager: mine.data?.role === "manager", name: mine.data?.name || (user.email ?? "").split("@")[0], team: (names.data as string[] | null) ?? [] });
+        setMe({ userId: user.id, mode: row?.mode === "personal" ? "personal" : "team", manager: mine.data?.role === "manager", name: mine.data?.name || (user.email ?? "").split("@")[0], team: (names.data as string[] | null) ?? [] });
         const got = await pull(space);
         version.current = got.version;
         last.current = got.version && !got.merged ? snapshot(space) : "";
@@ -68,7 +70,22 @@ export function Gate({ space, children }: { space: SpaceId; children: (session: 
       markSync(space, version.current, true);
       try {
         const next = await push(space, body, version.current);
-        if (next === null) { stopped = true; setSaved("عُدّلت الصفحة من جهاز آخر. أعد تحميلها قبل المتابعة."); markSync(space, version.current, false); return false; }
+        if (next === null) {
+          // سبقنا زميل: ندمج تعديلنا فوق نسخته ثم نرفع في الدورة الجاية
+          const mine = JSON.parse(body), base = JSON.parse(last.current || "{}");
+          markSync(space, version.current, false);
+          const got = await pull(space);
+          const theirs = snapshot(space);
+          const merged = merge(base, mine, JSON.parse(theirs)) as Record<string, unknown>;
+          const keys = spaceKeys(space);
+          for (const part of ["state", "logos", "wordmark"] as const) {
+            if (merged[part] !== undefined) localStorage.setItem(keys[part], JSON.stringify(merged[part]));
+          }
+          version.current = got.version; last.current = theirs; markSync(space, got.version, true);
+          setGeneration((g) => g + 1);
+          setSaved("دمجنا تعديلك مع تعديل زميلك");
+          return false;
+        }
         version.current = next; last.current = body; markSync(space, next, false); setSaved("محفوظ");
         return true;
       } catch {
@@ -93,7 +110,7 @@ export function Gate({ space, children }: { space: SpaceId; children: (session: 
     setStep("login");
   }
 
-  if (step === "ready") return <>{children({ email, saved, signOut, ...me })}</>;
+  if (step === "ready") return <Fragment key={generation}>{children({ email, saved, signOut, reload: () => setRound((r) => r + 1), ...me })}</Fragment>;
   if (step === "loading") return <div className="boot" role="status">لحظة…</div>;
   return (
     <main className="rowad gate">

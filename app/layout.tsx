@@ -31,8 +31,6 @@ import "@fontsource/changa/500.css";
 import "@fontsource/changa/600.css";
 import "@fontsource/changa/700.css";
 import "@fontsource/changa/800.css";
-import "@fontsource/markazi-text/500.css";
-import "@fontsource/markazi-text/700.css";
 import { ThemeToggle } from "@/components/theme";
 import "./globals.css";
 

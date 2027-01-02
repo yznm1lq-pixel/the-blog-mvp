@@ -22,8 +22,8 @@ export default function ComingSoon() {
       </nav>
 
       <header className="mn-hero">
-        <h1>فكرة تدخل،<br />ومنشور يطلع<span className="mn-caret" aria-hidden="true" /></h1>
-        <p>كل مراحل المحتوى من الفكرة إلى النشر، في مكان واحد. قريباً.</p>
+        <h1>كل مراحل المحتوى<br />في مكان واحد<span className="mn-caret" aria-hidden="true" /></h1>
+        <p>من أول فكرة إلى النشر. قريباً.</p>
         <ol className="flow" aria-label="مراحل المحتوى">
           {FLOW.map(([step, tone]) => <li key={step}><span style={{ "--c": `var(--${tone})` } as React.CSSProperties}>{step}</span></li>)}
         </ol>
